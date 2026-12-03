@@ -1,4 +1,4 @@
-import { betterAuth } from "better-auth";
+import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { Resend } from "resend";
@@ -43,6 +43,33 @@ async function sendEmail(
   }
 }
 
+// El almacenamiento "database" de Better Auth usa $transaction, que D1 no soporta (da 500).
+// Se usa una sola sentencia SQL atómica sobre la tabla RateLimit.
+type RateLimitStorage = NonNullable<NonNullable<BetterAuthOptions["rateLimit"]>["customStorage"]>;
+
+function createD1RateLimitStorage(db: CloudflareEnv["DB"]): RateLimitStorage {
+  return {
+    consume: async (key, { window, max }) => {
+      const now = Date.now();
+      const windowMs = window * 1000;
+      const row = await db
+        .prepare(
+          `INSERT INTO "RateLimit" ("id", "key", "count", "lastRequest")
+           VALUES (?1, ?2, 1, ?3)
+           ON CONFLICT("key") DO UPDATE SET
+             "count" = CASE WHEN ?3 - "lastRequest" >= ?4 THEN 1 ELSE MIN("count" + 1, ?5 + 1) END,
+             "lastRequest" = CASE WHEN ?3 - "lastRequest" >= ?4 THEN ?3 ELSE "lastRequest" END
+           RETURNING "count", "lastRequest"`
+        )
+        .bind(crypto.randomUUID(), key, now, windowMs, max)
+        .first<{ count: number; lastRequest: number }>();
+      if (!row || row.count <= max) return { allowed: true, retryAfter: null };
+      const retryAfter = Math.max(1, Math.ceil((row.lastRequest + windowMs - now) / 1000));
+      return { allowed: false, retryAfter };
+    },
+  };
+}
+
 function createAuth(env: CloudflareEnv) {
   const isDev = process.env.NODE_ENV !== "production";
   // En dev se usa el puerto de `next dev` (PORT), por si el 3000 está ocupado.
@@ -59,6 +86,10 @@ function createAuth(env: CloudflareEnv) {
     secret: env.BETTER_AUTH_SECRET ?? (isDev ? "dev-secret-calcount-key-32-chars-minimum" : undefined),
     baseURL,
     trustedOrigins,
+    // La memoria no se comparte entre isolates de Workers: el límite se guarda en D1.
+    rateLimit: { enabled: true, customStorage: createD1RateLimitStorage(env.DB) },
+    // x-forwarded-for lo puede falsificar el cliente; cf-connecting-ip lo pone Cloudflare.
+    advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
