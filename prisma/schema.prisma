@@ -176,6 +176,13 @@ model Verification {
   @@index([identifier])
 }
 
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}
+
 model Profile {
   id            String        @id @default(cuid())
   user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)

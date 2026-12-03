@@ -59,6 +59,8 @@ function createAuth(env: CloudflareEnv) {
     secret: env.BETTER_AUTH_SECRET ?? (isDev ? "dev-secret-calcount-key-32-chars-minimum" : undefined),
     baseURL,
     trustedOrigins,
+    // La memoria no se comparte entre isolates de Workers: el límite se guarda en D1.
+    rateLimit: { enabled: true, storage: "database" },
     emailAndPassword: {
       enabled: true,
       requireEmailVerification: true,
