@@ -7,7 +7,7 @@ import {
   type AdaptiveEstimate,
 } from "./adaptive";
 import { addDays, toDateKey } from "./date";
-import { decodeSupplements } from "./supplements";
+import { decodeSupplementPlan, doseIds } from "./supplements";
 
 export async function getAdaptiveEstimate(profileId: string): Promise<AdaptiveEstimate> {
   const todayKey = toDateKey(new Date());
@@ -48,7 +48,7 @@ export async function dayLogSnapshot(profile: Profile) {
   const targets = await getTargetsForProfile(profile);
   return {
     waterGoalMl: targets.waterMl,
-    supplementsPlanned: JSON.stringify(decodeSupplements(profile.supplements)),
+    supplementsPlanned: JSON.stringify(doseIds(decodeSupplementPlan(profile.supplements))),
     goalCalories: targets.goalCalories,
     proteinG: targets.macros.proteinG,
     carbsG: targets.macros.carbsG,

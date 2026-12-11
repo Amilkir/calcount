@@ -1,14 +1,15 @@
 import { CapsuleIcon, CheckIcon } from "./icons";
-import { SUPPLEMENT_LABELS, type Supplement } from "@/lib/supplements";
+import { doseLabel } from "@/lib/supplements";
 
 export default function SupplementsCard({
   supplements,
   taken,
   onToggle,
 }: {
-  supplements: Supplement[];
-  taken: Supplement[];
-  onToggle: (supplement: Supplement, checked: boolean) => void;
+  /** Dosis del día (una por toma), ver lib/supplements.ts. */
+  supplements: string[];
+  taken: string[];
+  onToggle: (supplement: string, checked: boolean) => void;
 }) {
   const takenCount = supplements.filter((s) => taken.includes(s)).length;
   const allTaken = takenCount === supplements.length;
@@ -50,7 +51,7 @@ export default function SupplementsCard({
                 <span
                   className={`text-sm ${checked ? "text-neutral-500 line-through" : "text-neutral-800"}`}
                 >
-                  {SUPPLEMENT_LABELS[supplement]}
+                  {doseLabel(supplement, supplements)}
                 </span>
               </label>
             </li>

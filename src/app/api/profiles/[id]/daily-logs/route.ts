@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db";
 import { authorizeProfile } from "@/lib/session";
 import type { DailyLogData } from "@/lib/daily-log";
 import { dayLogSnapshot, isSnapshotDate } from "@/lib/targets";
-import { decodeSupplements, parseSupplementList } from "@/lib/supplements";
+import { decodeDoseIds, parseDoseIds } from "@/lib/supplements";
 import { decodeSportsDone, parseSportsDoneInput, sportCreditKcal } from "@/lib/sports";
 import { isFiniteNumber, isNonEmptyString } from "@/lib/validate";
 
@@ -18,8 +18,8 @@ function toData(log: DailyLog): DailyLogData {
     date: log.date,
     waterMl: log.waterMl,
     waterGoalMl: log.waterGoalMl,
-    supplementsPlanned: decodeSupplements(log.supplementsPlanned),
-    supplementsTaken: decodeSupplements(log.supplementsTaken),
+    supplementsPlanned: decodeDoseIds(log.supplementsPlanned),
+    supplementsTaken: decodeDoseIds(log.supplementsTaken),
     sportsDone: decodeSportsDone(log.sportsDone),
     goalCalories: log.goalCalories,
     proteinG: log.proteinG,
@@ -80,7 +80,7 @@ export async function PUT(request: NextRequest, context: Context) {
   }
 
   if (body?.supplementsTaken !== undefined) {
-    const taken = parseSupplementList(body.supplementsTaken);
+    const taken = parseDoseIds(body.supplementsTaken);
     if (!taken) {
       return NextResponse.json({ error: "Suplementos inválidos." }, { status: 400 });
     }

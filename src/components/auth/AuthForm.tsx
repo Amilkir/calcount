@@ -81,6 +81,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
               className={inputClass}
               value={name}
               onChange={(e) => setName(e.target.value)}
+              maxLength={50}
               required
               autoComplete="name"
             />

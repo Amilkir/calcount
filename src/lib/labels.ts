@@ -2,7 +2,6 @@ import type {
   ActivityLevel,
   ActivityMode,
   BmrFormula,
-  BodyType,
   Climate,
   FoodType,
   Goal,
@@ -22,18 +21,11 @@ export const SEX_LABELS: Record<Sex, string> = {
   FEMALE: "Femenino",
 };
 
-export const BODY_TYPE_LABELS: Record<BodyType, string> = {
-  ECTOMORPH: "Ectomorfo",
-  MESOMORPH: "Mesomorfo",
-  ENDOMORPH: "Endomorfo",
-};
-
 export const ACTIVITY_LEVEL_LABELS: Record<ActivityLevel, string> = {
-  SEDENTARY: "Sedentario (poco o ningún entrenamiento)",
-  LIGHT: "Ligero (entrenas 1-3 días/semana)",
-  MODERATE: "Moderado (entrenas 3-5 días/semana)",
-  ACTIVE: "Activo (entrenas 6-7 días/semana)",
-  VERY_ACTIVE: "Muy activo (entrenamiento intenso a diario)",
+  SEDENTARY: "Sedentario (Ningún entrenamiento)",
+  LIGHT: "Ligero (1-2 días / semana)",
+  MODERATE: "Moderado (2-4 días / semana)",
+  ACTIVE: "Activo (4-6 días / semana)",
 };
 
 export const GOAL_LABELS: Record<Goal, string> = {
@@ -77,8 +69,8 @@ export const BMR_FORMULA_LABELS: Record<BmrFormula, string> = {
 };
 
 export const ACTIVITY_MODE_LABELS: Record<ActivityMode, string> = {
-  SIMPLE: "Simple (nivel de actividad)",
-  DETAILED: "Detallada (pasos y entrenamientos)",
+  SIMPLE: "Simple",
+  DETAILED: "Detallada",
 };
 
 export const JOB_ACTIVITY_LABELS: Record<JobActivity, string> = {
@@ -89,13 +81,11 @@ export const JOB_ACTIVITY_LABELS: Record<JobActivity, string> = {
 };
 
 export const WORKOUT_TYPE_LABELS: Record<WorkoutType, string> = {
-  WALKING: "Caminata",
-  RUNNING: "Correr",
-  CYCLING: "Ciclismo",
-  STRENGTH: "Pesas / fuerza",
-  HIIT: "HIIT / funcional",
-  SWIMMING: "Natación",
-  OTHER: "Otro",
+  HIIT: "HIIT",
+  RUNNING: "Running / Spinning",
+  FUNCTIONAL: "Funcional / Crossfit",
+  STRENGTH: "Musculación",
+  YOGA_PILATES: "Yoga / Pilates",
 };
 
 export const PHYSIOLOGICAL_STATE_LABELS: Record<PhysiologicalState, string> = {
@@ -144,7 +134,7 @@ export const BMR_FORMULA_DESCRIPTIONS: Record<BmrFormula, string> = {
 
 export const ACTIVITY_MODE_DESCRIPTIONS: Record<ActivityMode, string> = {
   SIMPLE:
-    "Multiplica tu metabolismo basal por un factor según cuántos días entrenas por semana (de 1,2 a 1,9), sin contar tus deportes. Es rápido, pero aproximado.",
+    "Estima tu gasto según cuántos días entrenas por semana. Si indicas tipo y duración del entrenamiento, se calcula con ellos; si no, se usa un factor estándar. No cuenta tus deportes. Es rápido, pero aproximado.",
   DETAILED:
     "Suma por separado tu actividad diaria, los pasos por encima de 3 000 y las calorías de tu entrenamiento regular (gimnasio, rutina) según tipo, duración y frecuencia. Tus deportes van aparte. Más preciso si conoces esos datos.",
 };

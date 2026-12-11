@@ -3,7 +3,6 @@ import type {
   ActivityLevel,
   ActivityMode,
   BmrFormula,
-  BodyType,
   Climate,
   Goal,
   JobActivity,
@@ -14,7 +13,7 @@ import type {
   ThyroidCondition,
   WorkoutType,
 } from "@/generated/prisma/enums";
-import { decodeSupplements, type Supplement } from "./supplements";
+import { decodeSupplementPlan, type SupplementPlan } from "./supplements";
 import { decodeSportPlan, type SportPlan } from "./sports";
 
 export interface ProfileFormValues {
@@ -23,7 +22,6 @@ export interface ProfileFormValues {
   age: number;
   heightCm: number;
   weightKg: number;
-  bodyType: BodyType;
   activityLevel: ActivityLevel;
   goal: Goal;
 
@@ -33,7 +31,6 @@ export interface ProfileFormValues {
   hipCm: number | null;
 
   bmrFormula: BmrFormula;
-  useBodyTypeAdjustment: boolean;
 
   adjustmentPct: number | null;
   weeklyRateKg: number | null;
@@ -59,7 +56,7 @@ export interface ProfileFormValues {
 
   adaptiveTdee: boolean;
 
-  supplements: Supplement[];
+  supplements: SupplementPlan[];
 }
 
 export const DEFAULT_PROFILE_VALUES: ProfileFormValues = {
@@ -68,7 +65,6 @@ export const DEFAULT_PROFILE_VALUES: ProfileFormValues = {
   age: 30,
   heightCm: 170,
   weightKg: 70,
-  bodyType: "MESOMORPH",
   activityLevel: "MODERATE",
   goal: "DEFICIT",
 
@@ -78,7 +74,6 @@ export const DEFAULT_PROFILE_VALUES: ProfileFormValues = {
   hipCm: null,
 
   bmrFormula: "AUTO",
-  useBodyTypeAdjustment: false,
 
   adjustmentPct: null,
   weeklyRateKg: null,
@@ -113,7 +108,7 @@ export function profileToFormValues(profile: Profile): ProfileFormValues {
     (values as Record<string, unknown>)[key] = profile[key as keyof Profile];
   }
   // En la base se guarda como JSON.
-  values.supplements = decodeSupplements(profile.supplements);
+  values.supplements = decodeSupplementPlan(profile.supplements);
   values.sports = decodeSportPlan(profile.sports);
   return values;
 }

@@ -1,4 +1,3 @@
-import type { Supplement } from "./supplements";
 import type { SportDone } from "./sports";
 
 /** Registro diario de hidratación y suplementos, tal como lo devuelve la API. */
@@ -6,8 +5,9 @@ export interface DailyLogData {
   date: string;
   waterMl: number;
   waterGoalMl: number;
-  supplementsPlanned: Supplement[];
-  supplementsTaken: Supplement[];
+  /** Dosis (una por toma diaria), ver lib/supplements.ts. */
+  supplementsPlanned: string[];
+  supplementsTaken: string[];
   /** Deportes hechos ese día, con las kcal que se suman a la meta. */
   sportsDone: SportDone[];
   /** Metas vigentes ese día (sin el extra por deporte); null si no se guardaron. */
@@ -26,7 +26,7 @@ export interface DayHabitStatus {
 }
 
 export interface CurrentHabits {
-  supplements: Supplement[];
+  supplements: string[];
   waterGoalMl: number;
   todayKey: string;
 }
@@ -39,7 +39,7 @@ export function dayPlan(
   date: string,
   log: DailyLogData | undefined,
   current: CurrentHabits
-): { supplements: Supplement[]; waterGoalMl: number } {
+): { supplements: string[]; waterGoalMl: number } {
   if (log && date < current.todayKey) {
     return { supplements: log.supplementsPlanned, waterGoalMl: log.waterGoalMl };
   }

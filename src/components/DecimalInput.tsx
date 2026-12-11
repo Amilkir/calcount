@@ -41,6 +41,10 @@ type Props = {
   integer?: boolean;
   min?: number;
   max?: number;
+  /** Solo múltiplos de `step` (p. ej. 0,5). */
+  step?: number;
+  /** Ignora lo que se escriba si supera `max` (en vez de solo marcarlo inválido al enviar). */
+  blockAboveMax?: boolean;
   className?: string;
   placeholder?: string;
   required?: boolean;
@@ -59,6 +63,8 @@ export default function DecimalInput({
   integer = false,
   min,
   max,
+  step,
+  blockAboveMax = false,
   onBlur,
   ...rest
 }: Props) {
@@ -80,11 +86,14 @@ export default function DecimalInput({
     if (value != null) {
       if (min != null && value < min) message = `El valor mínimo es ${formatDecimal(min)}.`;
       else if (max != null && value > max) message = `El valor máximo es ${formatDecimal(max)}.`;
+      else if (step != null && !Number.isInteger(Math.round((value / step) * 1e6) / 1e6)) {
+        message = `Usa múltiplos de ${formatDecimal(step)}.`;
+      }
     } else if (text.trim() !== "") {
       message = "Ingresa un número válido.";
     }
     el.setCustomValidity(message);
-  }, [value, min, max, text]);
+  }, [value, min, max, step, text]);
 
   return (
     <input
@@ -96,6 +105,10 @@ export default function DecimalInput({
       value={text}
       onChange={(e) => {
         const next = sanitize(e.target.value, integer);
+        if (blockAboveMax && max != null) {
+          const n = parseDecimal(next);
+          if (n != null && n > max) return;
+        }
         setText(next);
         onValueChange(parseDecimal(next));
       }}

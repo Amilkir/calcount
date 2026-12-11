@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUserPage } from "@/lib/session";
-import ProfileForm from "@/components/ProfileForm";
+import ProfileWizard from "@/components/ProfileWizard";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export default async function NewProfilePage() {
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Crea tu perfil</h1>
       <div className="rounded-xl border border-neutral-200 bg-white p-6 shadow-sm">
-        <ProfileForm mode="create" />
+        <ProfileWizard initialName={user.name ?? ""} />
       </div>
     </div>
   );
