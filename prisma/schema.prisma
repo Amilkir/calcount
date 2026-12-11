@@ -27,7 +27,6 @@ enum ActivityLevel {
   LIGHT
   MODERATE
   ACTIVE
-  VERY_ACTIVE
 }
 
 enum Goal {
@@ -56,13 +55,11 @@ enum JobActivity {
 }
 
 enum WorkoutType {
-  WALKING
-  RUNNING
-  CYCLING
-  STRENGTH
   HIIT
-  SWIMMING
-  OTHER
+  RUNNING // Running / Spinning
+  FUNCTIONAL // Funcional / Crossfit
+  STRENGTH // Musculación
+  YOGA_PILATES // Yoga / Pilates
 }
 
 enum PhysiologicalState {

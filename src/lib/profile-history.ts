@@ -5,7 +5,6 @@ import {
   ACTIVITY_LEVEL_LABELS,
   ACTIVITY_MODE_LABELS,
   BMR_FORMULA_LABELS,
-  BODY_TYPE_LABELS,
   CLIMATE_LABELS,
   GOAL_LABELS,
   JOB_ACTIVITY_LABELS,
@@ -16,7 +15,7 @@ import {
   THYROID_LABELS,
   WORKOUT_TYPE_LABELS,
 } from "./labels";
-import { decodeSupplements, formatSupplements } from "./supplements";
+import { decodeSupplementPlan, formatSupplementPlan } from "./supplements";
 import { decodeSportPlan, formatSportPlan } from "./sports";
 
 export type ChangeSource = "CREATED" | "EDIT" | "WEIGHT";
@@ -44,7 +43,6 @@ const FIELDS: Record<string, { label: string; format: (v: unknown) => string }> 
   age: { label: "Edad", format: num("años") },
   heightCm: { label: "Altura", format: num("cm") },
   weightKg: { label: "Peso", format: num("kg") },
-  bodyType: { label: "Tipo de cuerpo", format: lookup(BODY_TYPE_LABELS) },
   activityLevel: { label: "Nivel de actividad", format: lookup(ACTIVITY_LEVEL_LABELS) },
   goal: { label: "Meta", format: lookup(GOAL_LABELS) },
   bodyFatPct: { label: "% de grasa", format: num("%") },
@@ -52,7 +50,6 @@ const FIELDS: Record<string, { label: string; format: (v: unknown) => string }> 
   waistCm: { label: "Cintura", format: num("cm") },
   hipCm: { label: "Cadera", format: num("cm") },
   bmrFormula: { label: "Fórmula de metabolismo basal", format: lookup(BMR_FORMULA_LABELS) },
-  useBodyTypeAdjustment: { label: "Ajuste por tipo de cuerpo", format: bool },
   adjustmentPct: { label: "Déficit/superávit", format: num("%") },
   weeklyRateKg: { label: "Ritmo semanal", format: num("kg/sem") },
   targetWeightKg: { label: "Peso objetivo", format: num("kg") },
@@ -73,7 +70,7 @@ const FIELDS: Record<string, { label: string; format: (v: unknown) => string }> 
   adaptiveTdee: { label: "Ajuste dinámico", format: bool },
   supplements: {
     label: "Suplementos",
-    format: (v) => formatSupplements(decodeSupplements(v as string)),
+    format: (v) => formatSupplementPlan(decodeSupplementPlan(v as string)),
   },
 };
 

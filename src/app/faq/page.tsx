@@ -30,7 +30,8 @@ const SECTIONS: { title: string; items: Faq[] }[] = [
               </li>
               <li>
                 <strong>Gasto total (TDEE):</strong> el BMR multiplicado por tu nivel de actividad (de
-                1,2 a 1,9). En el modo detallado se suman por separado tu actividad diaria, los pasos por
+                1,2 a 1,725); si indicas tipo y duración de tu entrenamiento, se suman sus calorías
+                a la actividad base. En el modo detallado se suman por separado tu actividad diaria, los pasos por
                 encima de 3 000 y las calorías de tus entrenamientos.
               </li>
               <li>

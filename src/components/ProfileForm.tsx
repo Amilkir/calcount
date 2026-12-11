@@ -9,7 +9,6 @@ import {
   ActivityLevel,
   ActivityMode,
   BmrFormula,
-  BodyType,
   Climate,
   Goal,
   JobActivity,
@@ -26,7 +25,6 @@ import {
   ACTIVITY_MODE_LABELS,
   BMR_FORMULA_DESCRIPTIONS,
   BMR_FORMULA_LABELS,
-  BODY_TYPE_LABELS,
   CLIMATE_LABELS,
   GOAL_LABELS,
   JOB_ACTIVITY_LABELS,
@@ -39,7 +37,17 @@ import {
   WORKOUT_TYPE_LABELS,
 } from "@/lib/labels";
 import { calculateCalorieTargets, targetForGoal } from "@/lib/calories";
-import { SUPPLEMENTS, SUPPLEMENT_LABELS, type Supplement } from "@/lib/supplements";
+import {
+  MAX_CUSTOM_SUPPLEMENT_LENGTH,
+  MAX_SUPPLEMENT_TIMES,
+  SUPPLEMENTS,
+  SUPPLEMENT_LABELS,
+  customSupplementId,
+  isSupplement,
+  supplementLabel,
+  type Supplement,
+  type SupplementPlan,
+} from "@/lib/supplements";
 import SportIcon from "./SportIcon";
 import {
   DEFAULT_SPORT_MINUTES,
@@ -52,6 +60,32 @@ import {
   type SportPlan,
 } from "@/lib/sports";
 
+/** Fila de suplemento del formulario; "" es una fila nueva sin elegir todavía. */
+const OTHER_SUPPLEMENT = "OTHER";
+type SupplementRow = {
+  choice: Supplement | typeof OTHER_SUPPLEMENT | "";
+  customName: string;
+  times: number;
+};
+
+const newSupplementRow = (): SupplementRow => ({ choice: "", customName: "", times: 1 });
+
+function planToRow({ id, times }: SupplementPlan): SupplementRow {
+  return isSupplement(id)
+    ? { choice: id, customName: "", times }
+    : { choice: OTHER_SUPPLEMENT, customName: supplementLabel(id), times };
+}
+
+/** El suplemento del plan que representa la fila; null si todavía está incompleta. */
+function rowToPlan(row: SupplementRow): SupplementPlan | null {
+  if (row.choice === "") return null;
+  if (row.choice === OTHER_SUPPLEMENT) {
+    const name = row.customName.trim();
+    return name ? { id: customSupplementId(name), times: row.times } : null;
+  }
+  return { id: row.choice, times: row.times };
+}
+
 /** Fila de deporte del formulario; "" es una fila nueva sin deporte elegido todavía. */
 type SportRow = Omit<SportPlan, "sport"> & { sport: Sport | "" };
 
@@ -63,34 +97,58 @@ import {
 
 export type { ProfileFormValues };
 
-const INPUT_CLASS = "rounded-lg border border-neutral-300 px-3 py-2";
+export const MAX_NAME_LENGTH = 50;
 
-function Field({
+export const INPUT_CLASS = "rounded-lg border border-neutral-300 px-3 py-2";
+
+type WizardTab = "body" | "metabolism" | "activity" | "goal";
+
+const WIZARD_TABS: { id: WizardTab; label: string }[] = [
+  { id: "body", label: "Composición corporal" },
+  { id: "metabolism", label: "Metabolismo y salud" },
+  { id: "activity", label: "Actividad y deportes" },
+  { id: "goal", label: "Objetivo y nutrición" },
+];
+
+export function Field({
   label,
   hint,
   className = "",
+  required = false,
+  hideLabel = false,
   children,
 }: {
   label: string;
   hint?: string;
   className?: string;
+  required?: boolean;
+  /** Oculta el rótulo en pantalla pero lo conserva para lectores de pantalla. */
+  hideLabel?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <label className={`flex flex-col gap-1 ${className}`}>
-      <span className="text-sm font-medium text-neutral-700">{label}</span>
+      <span className={`text-sm font-medium text-neutral-700 ${hideLabel ? "sr-only" : ""}`}>
+        {label}
+        {required && (
+          <span className="ml-0.5 text-danger-600" aria-hidden="true">
+            *
+          </span>
+        )}
+      </span>
       {children}
       {hint && <span className="text-xs text-neutral-500">{hint}</span>}
     </label>
   );
 }
 
-function NumberField({
+export function NumberField({
   label,
   hint,
   value,
   onChange,
   optional = false,
+  hideOptionalTag = false,
   ...inputProps
 }: {
   label: string;
@@ -98,13 +156,17 @@ function NumberField({
   value: number | null;
   onChange: (value: number | null) => void;
   optional?: boolean;
+  /** Omite "(opcional)" cuando la sección ya lo aclara. */
+  hideOptionalTag?: boolean;
   min?: number;
   max?: number;
   integer?: boolean;
   placeholder?: string;
+  blockAboveMax?: boolean;
+  step?: number;
 }) {
   return (
-    <Field label={optional ? `${label} (opcional)` : label} hint={hint}>
+    <Field label={optional && !hideOptionalTag ? `${label} (opcional)` : label} hint={hint} required={!optional}>
       <DecimalInput
         value={value}
         onValueChange={onChange}
@@ -116,7 +178,7 @@ function NumberField({
   );
 }
 
-function SelectField<T extends string>({
+export function SelectField<T extends string>({
   label,
   hint,
   value,
@@ -124,6 +186,7 @@ function SelectField<T extends string>({
   options,
   labels,
   className,
+  hideLabel,
 }: {
   label: string;
   hint?: string;
@@ -132,9 +195,10 @@ function SelectField<T extends string>({
   options: readonly T[];
   labels: Record<T, string>;
   className?: string;
+  hideLabel?: boolean;
 }) {
   return (
-    <Field label={label} hint={hint} className={className}>
+    <Field label={label} hint={hint} className={className} hideLabel={hideLabel}>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
@@ -180,16 +244,20 @@ function CheckboxField({
 function Section({
   title,
   description,
+  bare = false,
   children,
 }: {
   title: string;
   description?: string;
+  /** Solo los campos, sin título: para agruparlos bajo el título de otra sección. */
+  bare?: boolean;
   children: React.ReactNode;
 }) {
+  if (bare) return <>{children}</>;
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="text-base font-semibold text-neutral-900">{title}</legend>
-      {description && <p className="-mt-1 text-xs text-neutral-500">{description}</p>}
+      {description && <p className="mt-1 text-xs text-neutral-500">{description}</p>}
       <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
@@ -199,12 +267,23 @@ export default function ProfileForm({
   mode,
   profileId,
   initialValues,
+  hideBasics = false,
+  onComplete,
 }: {
   mode: "create" | "edit";
   profileId?: string;
   initialValues?: ProfileFormValues;
+  /** Oculta "Datos básicos" (ya se cargaron en el Step 1 del asistente). */
+  hideBasics?: boolean;
+  /**
+   * Modo asistente (Step 2): campos en pestañas, sin recuadro de resultados; al refinar
+   * (guardando si hubo cambios) se llama con los valores finales.
+   */
+  onComplete?: (values: ProfileFormValues) => void;
 }) {
   const router = useRouter();
+  const wizard = onComplete != null;
+  const [tab, setTab] = useState<WizardTab>("body");
   const [values, setValues] = useState<ProfileFormValues>(
     initialValues ?? DEFAULT_PROFILE_VALUES
   );
@@ -215,18 +294,27 @@ export default function ProfileForm({
   const [takesSupplements, setTakesSupplements] = useState(
     () => (initialValues?.supplements.length ?? 0) > 0
   );
-  // Filas del formulario; "" es una fila nueva sin suplemento elegido todavía.
-  const [supplementRows, setSupplementRowsState] = useState<(Supplement | "")[]>(
-    () => initialValues?.supplements ?? []
+  const [supplementRows, setSupplementRowsState] = useState<SupplementRow[]>(
+    () => initialValues?.supplements.map(planToRow) ?? []
   );
-  const pendingSupplement = supplementRows.includes("");
+  const plannedSupplements = supplementRows.map(rowToPlan);
+  const supplementLabels = plannedSupplements.flatMap((p) =>
+    p ? [supplementLabel(p.id).toLowerCase()] : []
+  );
+  const duplicateSupplement = new Set(supplementLabels).size !== supplementLabels.length;
+  const incompleteSupplement = plannedSupplements.includes(null);
+  const pendingSupplement = incompleteSupplement || duplicateSupplement;
 
-  function setSupplementRows(rows: (Supplement | "")[]) {
+  function setSupplementRows(rows: SupplementRow[]) {
     setSupplementRowsState(rows);
     update(
       "supplements",
-      rows.filter((s): s is Supplement => s !== "")
+      rows.flatMap((row) => rowToPlan(row) ?? [])
     );
+  }
+
+  function updateSupplement(index: number, change: Partial<SupplementRow>) {
+    setSupplementRows(supplementRows.map((row, i) => (i === index ? { ...row, ...change } : row)));
   }
 
   const [playsSports, setPlaysSports] = useState(() => (initialValues?.sports.length ?? 0) > 0);
@@ -269,6 +357,11 @@ export default function ProfileForm({
     e.preventDefault();
     setError(null);
 
+    // Step 2 del asistente: sin cambios no hay nada que guardar, solo se continúa.
+    if (onComplete && !dirty) {
+      onComplete(values);
+      return;
+    }
     if (!values.name.trim()) {
       setError("Ingresa un nombre para el perfil.");
       return;
@@ -318,6 +411,11 @@ export default function ProfileForm({
         return;
       }
       const result = await res.json();
+      if (onComplete) {
+        setSubmitting(false);
+        onComplete(payload);
+        return;
+      }
       if (isEdit) {
         setNote("");
         setSaved(true);
@@ -336,112 +434,75 @@ export default function ProfileForm({
   const isFemale = values.sex === "FEMALE";
   const hasGoalAdjustment = values.goal !== "MAINTENANCE";
   const goalCalories = targetForGoal(targets, values.goal);
-  const bodyFatNeedsMore = values.bodyFatPct == null && targets.bodyFatPct == null;
 
-  return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-8">
-      <Section title="Datos básicos">
-        <Field label="Nombre" className="sm:col-span-2">
-          <input
-            type="text"
-            value={values.name}
-            onChange={(e) => update("name", e.target.value)}
-            className={INPUT_CLASS}
-            placeholder="Ej. María"
-            required
-          />
-        </Field>
 
-        <SelectField
-          label="Sexo"
-          value={values.sex}
-          onChange={(v) => update("sex", v)}
-          options={Object.values(Sex)}
-          labels={SEX_LABELS}
-        />
-
-        <NumberField
-          label="Edad (años)"
-          integer
-          value={values.age}
-          onChange={(v) => update("age", v ?? 0)}
-          min={1}
-          max={120}
-        />
-        <NumberField
-          label="Altura (cm)"
-          value={values.heightCm}
-          onChange={(v) => update("heightCm", v ?? 0)}
-          min={50}
-          max={250}
-        />
-        <NumberField
-          label="Peso (kg)"
-          value={values.weightKg}
-          onChange={(v) => update("weightKg", v ?? 0)}
-          min={20}
-          max={400}
-        />
-      </Section>
-
+  const bodySection = (
       <Section
         title="Composición corporal"
-        description="Todo es opcional. Si no tienes cómo medir el % de grasa, déjalo vacío: se usará la fórmula estándar. Con cuello y cintura (y cadera en mujeres) se puede estimar con una cinta métrica."
+        description={`Si no tienes cómo medir el % de grasa, déjalo vacío: se usará la fórmula estándar. Si lo ingresas, tiene prioridad sobre la estimación por medidas. Con ${isFemale ? "cuello, cintura y cadera" : "cuello y cintura"} se puede estimar con una cinta métrica; mide la cintura a la altura del ombligo.`}
       >
         <NumberField
-          label="% de grasa corporal"
+          label="Porcentaje de grasa corporal"
           value={values.bodyFatPct}
           onChange={(v) => update("bodyFatPct", v)}
           optional
-          min={3}
-          max={60}
-          placeholder="Ej. 22"
-          hint="Si lo ingresas, tiene prioridad sobre la estimación por medidas."
+          hideOptionalTag
+          min={0}
+          max={100}
+          blockAboveMax
         />
-        <NumberField
-          label="Cuello (cm)"
-          value={values.neckCm}
-          onChange={(v) => update("neckCm", v)}
-          optional
-          min={10}
-          max={80}
-        />
-        <NumberField
-          label="Cintura (cm)"
-          value={values.waistCm}
-          onChange={(v) => update("waistCm", v)}
-          optional
-          min={30}
-          max={250}
-          hint="Mídela a la altura del ombligo."
-        />
-        {isFemale && (
+        <div
+          className={`grid gap-4 sm:col-span-2 ${isFemale ? "grid-cols-3" : "grid-cols-2"}`}
+        >
           <NumberField
-            label="Cadera (cm)"
-            value={values.hipCm}
-            onChange={(v) => update("hipCm", v)}
+            label="Cuello (cm)"
+            value={values.neckCm}
+            onChange={(v) => update("neckCm", v)}
             optional
-            min={30}
-            max={250}
+            hideOptionalTag
+            min={10}
+            max={100}
+            blockAboveMax
           />
-        )}
-        <p className="text-sm text-neutral-600 sm:col-span-2">
-          {targets.bodyFatPct != null ? (
-            <>
-              % de grasa usado:{" "}
-              <span className="font-semibold">{targets.bodyFatPct} %</span>{" "}
-              ({targets.bodyFatSource === "manual" ? "ingresado" : "estimado por medidas"})
-              {targets.leanMassKg != null && <> · masa magra: {targets.leanMassKg} kg</>}
-            </>
-          ) : (
-            bodyFatNeedsMore && "Sin % de grasa: se usará Mifflin-St Jeor."
+          <NumberField
+            label="Cintura (cm)"
+            value={values.waistCm}
+            onChange={(v) => update("waistCm", v)}
+            optional
+            hideOptionalTag
+            min={30}
+            max={200}
+            blockAboveMax
+          />
+          {isFemale && (
+            <NumberField
+              label="Cadera (cm)"
+              value={values.hipCm}
+              onChange={(v) => update("hipCm", v)}
+              optional
+              hideOptionalTag
+              min={30}
+              max={200}
+              blockAboveMax
+            />
           )}
-        </p>
+        </div>
+        {targets.bodyFatPct != null && (
+          <p className="text-sm text-neutral-600 sm:col-span-2">
+            % de grasa usado:{" "}
+            <span className="font-semibold">{targets.bodyFatPct} %</span>{" "}
+            ({targets.bodyFatSource === "manual" ? "ingresado" : "estimado por medidas"})
+            {targets.leanMassKg != null && <> · masa magra: {targets.leanMassKg} kg</>}
+          </p>
+        )}
       </Section>
+  );
 
+  const activitySection = (
       <Section title="Actividad">
         <SelectField
           label="Cómo medir tu actividad"
+          hideLabel
           value={values.activityMode}
           onChange={(v) => update("activityMode", v)}
           options={Object.values(ActivityMode)}
@@ -450,14 +511,37 @@ export default function ProfileForm({
           className="sm:col-span-2"
         />
         {values.activityMode === "SIMPLE" ? (
-          <SelectField
-            label="Nivel de actividad"
-            value={values.activityLevel}
-            onChange={(v) => update("activityLevel", v)}
-            options={Object.values(ActivityLevel)}
-            labels={ACTIVITY_LEVEL_LABELS}
-            className="sm:col-span-2"
-          />
+          <>
+            <SelectField
+              label="Nivel de actividad"
+              value={values.activityLevel}
+              onChange={(v) => update("activityLevel", v)}
+              options={Object.values(ActivityLevel)}
+              labels={ACTIVITY_LEVEL_LABELS}
+              className="sm:col-span-2"
+            />
+            {values.activityLevel !== "SEDENTARY" && (
+              <>
+                <SelectField
+                  label="Tipo de entrenamiento"
+                  value={values.workoutType}
+                  onChange={(v) => update("workoutType", v)}
+                  options={Object.values(WorkoutType)}
+                  labels={WORKOUT_TYPE_LABELS}
+                />
+                <NumberField
+                  label="Minutos por sesión"
+                  integer
+                  value={values.workoutMinutes}
+                  onChange={(v) => update("workoutMinutes", v)}
+                  optional
+                  hideOptionalTag
+                  min={1}
+                  max={300}
+                />
+              </>
+            )}
+          </>
         ) : (
           <>
             <SelectField
@@ -506,13 +590,15 @@ export default function ProfileForm({
           </>
         )}
       </Section>
+  );
 
+  const sportsSection = (
       <Section
         title="Deportes"
         description="Deportes intensos que practicas aparte de tu entrenamiento regular. No se suman a tu meta base: en «Hoy» marcas si jugaste y ese día se suma lo que gastaste."
       >
         <CheckboxField
-          label="Practico algún deporte (fútbol, pádel, running…)"
+          label="Practico algún deporte"
           checked={playsSports}
           onChange={(checked) => {
             setPlaysSports(checked);
@@ -625,7 +711,9 @@ export default function ProfileForm({
           </div>
         )}
       </Section>
+  );
 
+  const goalSection = (
       <Section title="Objetivo">
         <SelectField
           label="Meta"
@@ -670,8 +758,10 @@ export default function ProfileForm({
           </>
         )}
       </Section>
+  );
 
-      <Section title="Metabolismo y salud" description="Ajustes avanzados; los valores por defecto funcionan bien para la mayoría.">
+  const metabolismSection = (bare = false) => (
+      <Section bare={bare} title="Metabolismo y salud" description="Ajustes avanzados; los valores por defecto funcionan bien para la mayoría.">
         <SelectField
           label="Fórmula de metabolismo basal"
           value={values.bmrFormula}
@@ -697,23 +787,10 @@ export default function ProfileForm({
           options={Object.values(ThyroidCondition)}
           labels={THYROID_LABELS}
         />
-        <CheckboxField
-          label="Aplicar ajuste por tipo de cuerpo (±5 %)"
-          hint="Tiene poco respaldo científico; actívalo solo si quieres conservar este ajuste."
-          checked={values.useBodyTypeAdjustment}
-          onChange={(v) => update("useBodyTypeAdjustment", v)}
-        />
-        {values.useBodyTypeAdjustment && (
-          <SelectField
-            label="Tipo de cuerpo"
-            value={values.bodyType}
-            onChange={(v) => update("bodyType", v)}
-            options={Object.values(BodyType)}
-            labels={BODY_TYPE_LABELS}
-          />
-        )}
       </Section>
+  );
 
+  const macrosSection = (
       <Section title="Macronutrientes e hidratación">
         <SelectField
           label="Distribución de macros"
@@ -740,17 +817,23 @@ export default function ProfileForm({
           labels={CLIMATE_LABELS}
         />
       </Section>
+  );
 
-      <Section title="Estilo de vida" description="Opcional; solo genera recomendaciones, no cambia las calorías.">
+  const lifestyleSection = (bare = false) => (
+      <Section bare={bare} title="Estilo de vida" description="Opcional; solo genera recomendaciones, no cambia las calorías.">
         <NumberField
           label="Horas de sueño por noche"
           value={values.sleepHours}
           onChange={(v) => update("sleepHours", v)}
           optional
-          min={0}
-          max={24}
+          hideOptionalTag={bare}
+          min={1}
+          max={12}
+          step={0.5}
+          blockAboveMax
+          hint="Entre 1 y 12 horas, en pasos de 0,5."
         />
-        <Field label="Nivel de estrés (opcional)">
+        <Field label={bare ? "Nivel de estrés" : "Nivel de estrés (opcional)"}>
           <select
             value={values.stressLevel ?? ""}
             onChange={(e) =>
@@ -767,8 +850,10 @@ export default function ProfileForm({
           </select>
         </Field>
       </Section>
+  );
 
-      <Section
+  const supplementsSection = (bare = false) => (
+      <Section bare={bare}
         title="Suplementos"
         description="Los suplementos que agregues aparecerán cada día en el panel para marcar si los tomaste."
       >
@@ -777,35 +862,68 @@ export default function ProfileForm({
           checked={takesSupplements}
           onChange={(checked) => {
             setTakesSupplements(checked);
-            setSupplementRows(checked ? [""] : []);
+            setSupplementRows(checked ? [newSupplementRow()] : []);
           }}
         />
         {takesSupplements && (
           <div className="flex flex-col gap-2 sm:col-span-2">
-            {supplementRows.map((supplement, index) => (
-              <div key={index} className="flex items-center gap-2">
+            <p className="text-xs text-neutral-500">
+              Sirve para generar recordatorio de consumo, no cambia el cálculo de calorías.
+            </p>
+            {supplementRows.map((row, index) => (
+              <div key={index} className="flex flex-wrap items-center gap-2">
                 <select
-                  value={supplement}
+                  value={row.choice}
                   aria-label={`Suplemento ${index + 1}`}
-                  onChange={(e) => {
-                    const next = [...supplementRows];
-                    next[index] = e.target.value as Supplement;
-                    setSupplementRows(next);
-                  }}
-                  className={`${INPUT_CLASS} flex-1 ${supplement === "" ? "text-neutral-500" : ""}`}
+                  onChange={(e) =>
+                    updateSupplement(index, { choice: e.target.value as SupplementRow["choice"] })
+                  }
+                  className={`${INPUT_CLASS} w-44 ${row.choice === "" ? "text-neutral-500" : ""}`}
                   required
                 >
                   <option value="" disabled>
                     Seleccione…
                   </option>
-                  {SUPPLEMENTS.filter((s) => s === supplement || !supplementRows.includes(s))
-                    .sort((a, b) => compareEs(SUPPLEMENT_LABELS[a], SUPPLEMENT_LABELS[b]))
-                    .map((s) => (
-                    <option key={s} value={s}>
-                      {SUPPLEMENT_LABELS[s]}
-                    </option>
-                  ))}
+                  {SUPPLEMENTS.filter(
+                    (sup) => sup === row.choice || !supplementRows.some((r) => r.choice === sup)
+                  )
+                    .sort((x, y) => compareEs(SUPPLEMENT_LABELS[x], SUPPLEMENT_LABELS[y]))
+                    .map((sup) => (
+                      <option key={sup} value={sup}>
+                        {SUPPLEMENT_LABELS[sup]}
+                      </option>
+                    ))}
+                  <option value={OTHER_SUPPLEMENT}>Otro</option>
                 </select>
+                {row.choice === OTHER_SUPPLEMENT && (
+                  <input
+                    type="text"
+                    value={row.customName}
+                    onChange={(e) =>
+                      updateSupplement(index, { customName: e.target.value.replace(/#/g, "") })
+                    }
+                    maxLength={MAX_CUSTOM_SUPPLEMENT_LENGTH}
+                    aria-label={`Nombre del suplemento ${index + 1}`}
+                    placeholder="Nombre del suplemento"
+                    className={`${INPUT_CLASS} w-48`}
+                    required
+                  />
+                )}
+                <label className="flex items-center gap-1 text-sm text-neutral-600">
+                  <select
+                    value={row.times}
+                    aria-label={`Veces por día del suplemento ${index + 1}`}
+                    onChange={(e) => updateSupplement(index, { times: Number(e.target.value) })}
+                    className={`${INPUT_CLASS} w-16`}
+                  >
+                    {Array.from({ length: MAX_SUPPLEMENT_TIMES }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                  × día
+                </label>
                 <button
                   type="button"
                   onClick={() => setSupplementRows(supplementRows.filter((_, i) => i !== index))}
@@ -816,27 +934,25 @@ export default function ProfileForm({
                 </button>
               </div>
             ))}
-            {pendingSupplement && (
+            {duplicateSupplement && (
               <p className="text-xs text-sun-700">
-                Elige un suplemento en cada fila (o quítala) para poder guardar.
+                Hay un suplemento repetido: usa «veces por día» en lugar de agregarlo dos veces.
               </p>
             )}
-            {supplementRows.length < SUPPLEMENTS.length ? (
-              <button
-                type="button"
-                onClick={() => setSupplementRows([...supplementRows, ""])}
-                disabled={pendingSupplement}
-                className="btn-secondary self-start"
-              >
-                + Añadir suplemento
-              </button>
-            ) : (
-              <p className="text-xs text-neutral-500">Ya agregaste todos los suplementos disponibles.</p>
-            )}
+            <button
+              type="button"
+              onClick={() => setSupplementRows([...supplementRows, newSupplementRow()])}
+              disabled={pendingSupplement || supplementRows.length >= 12}
+              className="btn-secondary self-start"
+            >
+              + Añadir suplemento
+            </button>
           </div>
         )}
       </Section>
+  );
 
+  const dynamicSection = (
       <Section title="Ajuste dinámico">
         <CheckboxField
           label="Ajustar mi gasto según mi peso real"
@@ -845,7 +961,117 @@ export default function ProfileForm({
           onChange={(v) => update("adaptiveTdee", v)}
         />
       </Section>
+  );
 
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-8">
+      {!hideBasics && (
+      <Section title="Datos básicos">
+        <Field label="Nombre" className="sm:col-span-2" required>
+          <input
+            type="text"
+            value={values.name}
+            onChange={(e) => update("name", e.target.value)}
+            maxLength={MAX_NAME_LENGTH}
+            className={INPUT_CLASS}
+            placeholder="Ej. María"
+            required
+          />
+        </Field>
+
+        <SelectField
+          label="Sexo"
+          value={values.sex}
+          onChange={(v) => update("sex", v)}
+          options={Object.values(Sex)}
+          labels={SEX_LABELS}
+        />
+
+        <NumberField
+          label="Edad (años)"
+          integer
+          value={values.age || null}
+          onChange={(v) => update("age", v ?? 0)}
+          min={1}
+          max={120}
+        />
+        <NumberField
+          label="Altura (cm)"
+          value={values.heightCm || null}
+          onChange={(v) => update("heightCm", v ?? 0)}
+          min={50}
+          max={250}
+        />
+        <NumberField
+          label="Peso (kg)"
+          value={values.weightKg || null}
+          onChange={(v) => update("weightKg", v ?? 0)}
+          min={20}
+          max={400}
+        />
+      </Section>
+      )}
+
+      {wizard ? (
+        <>
+          <div role="tablist" aria-label="Datos para personalizar" className="flex flex-wrap gap-2">
+            {WIZARD_TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`rounded-full border px-4 py-2 text-sm font-medium ${
+                  tab === t.id
+                    ? "border-brand-700 bg-brand-700 text-white"
+                    : "border-neutral-300 text-neutral-700 hover:bg-neutral-50"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          {tab === "body" && bodySection}
+          {tab === "metabolism" && (
+            <Section
+              title="Metabolismo y salud"
+              description="Ajustes avanzados; los valores por defecto funcionan bien para la mayoría."
+            >
+              {metabolismSection(true)}
+              {lifestyleSection(true)}
+              {supplementsSection(true)}
+            </Section>
+          )}
+          {tab === "activity" && (
+            <>
+              {activitySection}
+              {sportsSection}
+            </>
+          )}
+          {tab === "goal" && (
+            <>
+              {goalSection}
+              {macrosSection}
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          {bodySection}
+          {activitySection}
+          {sportsSection}
+          {goalSection}
+          {metabolismSection()}
+          {macrosSection}
+          {lifestyleSection()}
+          {supplementsSection()}
+          {dynamicSection}
+        </>
+      )}
+
+
+      {!wizard && (
       <div className="flex flex-col gap-1 rounded-xl bg-lagoon-50 p-4 text-sm text-lagoon-900">
         <p className="font-medium">Calorías calculadas con estos datos:</p>
         <p>
@@ -891,8 +1117,9 @@ export default function ProfileForm({
           </p>
         ))}
       </div>
+      )}
 
-      {isEdit && (
+      {isEdit && !wizard && (
         <Field
           label="¿Qué cambió y por qué? (opcional)"
           hint="Queda anotado en el historial junto con el efecto en tus calorías. Ej.: «Empecé a entrenar 4 días» o «Duermo peor por trabajo»."
@@ -915,14 +1142,22 @@ export default function ProfileForm({
         </p>
       )}
 
+      {pendingSport && (
+        <ul className="list-disc pl-5 text-sm text-sun-700">
+          <li>En «Actividad y deportes»: elige un deporte en cada fila (o quítala).</li>
+        </ul>
+      )}
+
       <button
         type="submit"
-        disabled={submitting || !dirty || pendingSupplement || pendingSport}
+        disabled={submitting || (!dirty && !wizard) || pendingSupplement || pendingSport}
         className="btn-primary self-start"
       >
         {submitting
           ? "Guardando..."
-          : mode === "create"
+          : wizard
+            ? "Refinar mi cálculo de calorías"
+            : mode === "create"
             ? "Crear perfil"
             : dirty
               ? "Guardar cambios"

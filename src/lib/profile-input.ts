@@ -2,7 +2,6 @@ import {
   ActivityLevel,
   ActivityMode,
   BmrFormula,
-  BodyType,
   Climate,
   Goal,
   JobActivity,
@@ -14,12 +13,12 @@ import {
   WorkoutType,
 } from "@/generated/prisma/enums";
 import { isEnumValue, isFiniteNumber, isNonEmptyString } from "./validate";
-import { parseSupplementList } from "./supplements";
+import { parseSupplementPlan } from "./supplements";
 import { parseSportPlan } from "./sports";
 
 type Rule =
   | { kind: "enum"; values: Record<string, string>; label: string; nullable?: boolean }
-  | { kind: "number"; min: number; max: number; label: string; integer?: boolean; nullable?: boolean }
+  | { kind: "number"; min: number; max: number; label: string; integer?: boolean; step?: number; nullable?: boolean }
   | { kind: "boolean"; label: string };
 
 const REQUIRED_FIELDS = [
@@ -28,14 +27,12 @@ const REQUIRED_FIELDS = [
   "age",
   "heightCm",
   "weightKg",
-  "bodyType",
   "activityLevel",
   "goal",
 ] as const;
 
 const RULES: Record<string, Rule> = {
   sex: { kind: "enum", values: Sex, label: "Sexo" },
-  bodyType: { kind: "enum", values: BodyType, label: "Tipo de cuerpo" },
   activityLevel: { kind: "enum", values: ActivityLevel, label: "Nivel de actividad" },
   goal: { kind: "enum", values: Goal, label: "Meta" },
   bmrFormula: { kind: "enum", values: BmrFormula, label: "Fórmula de BMR" },
@@ -51,10 +48,10 @@ const RULES: Record<string, Rule> = {
   age: { kind: "number", min: 1, max: 120, integer: true, label: "Edad" },
   heightCm: { kind: "number", min: 50, max: 250, label: "Altura" },
   weightKg: { kind: "number", min: 20, max: 400, label: "Peso" },
-  bodyFatPct: { kind: "number", min: 3, max: 60, label: "% de grasa", nullable: true },
-  neckCm: { kind: "number", min: 10, max: 80, label: "Cuello", nullable: true },
-  waistCm: { kind: "number", min: 30, max: 250, label: "Cintura", nullable: true },
-  hipCm: { kind: "number", min: 30, max: 250, label: "Cadera", nullable: true },
+  bodyFatPct: { kind: "number", min: 0, max: 100, label: "Porcentaje de grasa corporal", nullable: true },
+  neckCm: { kind: "number", min: 10, max: 100, label: "Cuello", nullable: true },
+  waistCm: { kind: "number", min: 30, max: 200, label: "Cintura", nullable: true },
+  hipCm: { kind: "number", min: 30, max: 200, label: "Cadera", nullable: true },
   adjustmentPct: { kind: "number", min: 1, max: 50, label: "Porcentaje de ajuste", nullable: true },
   weeklyRateKg: { kind: "number", min: 0.05, max: 1.5, label: "Ritmo semanal", nullable: true },
   targetWeightKg: { kind: "number", min: 20, max: 400, label: "Peso objetivo", nullable: true },
@@ -62,9 +59,8 @@ const RULES: Record<string, Rule> = {
   workoutsPerWeek: { kind: "number", min: 0, max: 14, integer: true, label: "Entrenamientos por semana", nullable: true },
   workoutMinutes: { kind: "number", min: 0, max: 300, integer: true, label: "Duración del entrenamiento", nullable: true },
   proteinPerKg: { kind: "number", min: 0.8, max: 3.5, label: "Proteína por kg", nullable: true },
-  sleepHours: { kind: "number", min: 0, max: 24, label: "Horas de sueño", nullable: true },
+  sleepHours: { kind: "number", min: 1, max: 12, step: 0.5, label: "Horas de sueño", nullable: true },
 
-  useBodyTypeAdjustment: { kind: "boolean", label: "Ajuste por tipo de cuerpo" },
   adaptiveTdee: { kind: "boolean", label: "Ajuste dinámico" },
   showWeightChart: { kind: "boolean", label: "Gráfico de peso" },
 };
@@ -94,14 +90,14 @@ export function parseProfileInput(
   }
 
   if (input.name !== undefined) {
-    if (!isNonEmptyString(input.name)) {
+    if (!isNonEmptyString(input.name) || input.name.trim().length > 50) {
       return { ok: false, error: "Nombre inválido." };
     }
     data.name = input.name.trim();
   }
 
   if (input.supplements !== undefined) {
-    const supplements = parseSupplementList(input.supplements);
+    const supplements = parseSupplementPlan(input.supplements);
     if (!supplements) {
       return { ok: false, error: "Suplementos inválidos." };
     }
@@ -137,7 +133,8 @@ export function parseProfileInput(
         !isFiniteNumber(value) ||
         value < rule.min ||
         value > rule.max ||
-        (rule.integer && !Number.isInteger(value))
+        (rule.integer && !Number.isInteger(value)) ||
+        (rule.step != null && !Number.isInteger(value / rule.step))
       ) {
         return { ok: false, error: `${rule.label} inválido.` };
       }

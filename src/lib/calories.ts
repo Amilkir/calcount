@@ -2,7 +2,6 @@ import type {
   ActivityLevel,
   ActivityMode,
   BmrFormula,
-  BodyType,
   Climate,
   Goal,
   JobActivity,
@@ -19,13 +18,16 @@ const ACTIVITY_MULTIPLIER: Record<ActivityLevel, number> = {
   LIGHT: 1.375,
   MODERATE: 1.55,
   ACTIVE: 1.725,
-  VERY_ACTIVE: 1.9,
 };
 
-const BODY_TYPE_ADJUSTMENT: Record<BodyType, number> = {
-  ECTOMORPH: 1.05,
-  MESOMORPH: 1.0,
-  ENDOMORPH: 0.95,
+// Modo simple con duración del entrenamiento: la actividad base (sin ejercicio) es la del
+// nivel sedentario y las sesiones por semana salen del punto medio del rango de cada nivel.
+const SIMPLE_BASE_MULTIPLIER = ACTIVITY_MULTIPLIER.SEDENTARY;
+const SIMPLE_SESSIONS_PER_WEEK: Record<ActivityLevel, number> = {
+  SEDENTARY: 0,
+  LIGHT: 1.5,
+  MODERATE: 3,
+  ACTIVE: 5,
 };
 
 // Multiplicador sobre el BMR según la actividad fuera del ejercicio (trabajo, hogar).
@@ -38,13 +40,11 @@ const JOB_MULTIPLIER: Record<JobActivity, number> = {
 
 // Equivalente metabólico (MET) típico de cada tipo de entrenamiento.
 const WORKOUT_MET: Record<WorkoutType, number> = {
-  WALKING: 3.5,
-  RUNNING: 9.8,
-  CYCLING: 7.5,
-  STRENGTH: 5,
   HIIT: 8,
-  SWIMMING: 7,
-  OTHER: 5,
+  RUNNING: 9, // Running / Spinning
+  FUNCTIONAL: 7, // Funcional / Crossfit
+  STRENGTH: 5, // Musculación
+  YOGA_PILATES: 3,
 };
 
 // Energía extra diaria por estado fisiológico (kcal/día).
@@ -89,7 +89,6 @@ export interface CalorieInput {
   age: number;
   heightCm: number;
   weightKg: number;
-  bodyType: BodyType;
   activityLevel: ActivityLevel;
   goal?: Goal;
 
@@ -99,7 +98,6 @@ export interface CalorieInput {
   hipCm?: number | null;
 
   bmrFormula?: BmrFormula;
-  useBodyTypeAdjustment?: boolean;
 
   adjustmentPct?: number | null;
   weeklyRateKg?: number | null;
@@ -231,8 +229,24 @@ function computeBmr(
   return { bmr: mifflin(), used: "MIFFLIN", fallback: false };
 }
 
+/** Sesiones por semana y minutos por sesión que entran al cálculo; 0 si el dato está incompleto. */
+function effectiveWorkout(input: CalorieInput): { sessionsPerWeek: number; minutes: number } {
+  const minutes = input.workoutMinutes != null && input.workoutMinutes > 0 ? input.workoutMinutes : 0;
+  if (input.activityMode === "DETAILED") {
+    return { sessionsPerWeek: input.workoutsPerWeek ?? 0, minutes };
+  }
+  return { sessionsPerWeek: SIMPLE_SESSIONS_PER_WEEK[input.activityLevel], minutes };
+}
+
+/** kcal/día del entrenamiento regular. Se resta 1 MET (reposo) para no duplicar el BMR. */
+function workoutKcalPerDay(input: CalorieInput, weightKg: number): number {
+  const { sessionsPerWeek, minutes } = effectiveWorkout(input);
+  const met = WORKOUT_MET[input.workoutType ?? "STRENGTH"];
+  return ((sessionsPerWeek * minutes) / 7) * ((met - 1) * 3.5 * weightKg) / 200;
+}
+
 export function calculateCalorieTargets(input: CalorieInput): CalorieTargets {
-  const { sex, weightKg, activityLevel, bodyType } = input;
+  const { sex, weightKg, activityLevel } = input;
   const warnings: string[] = [];
   const notes: string[] = [];
 
@@ -261,25 +275,22 @@ export function calculateCalorieTargets(input: CalorieInput): CalorieTargets {
     const steps = Math.min(input.dailySteps ?? 0, 30000);
     stepsKcal =
       Math.max(0, steps - BASELINE_STEPS) * KCAL_PER_STEP_PER_KG * weightKg;
-    const sessions = input.workoutsPerWeek ?? 0;
-    const minutes = input.workoutMinutes ?? 0;
-    const met = WORKOUT_MET[input.workoutType ?? "STRENGTH"];
-    // Se resta 1 MET (reposo) para no duplicar el BMR.
-    exerciseKcal =
-      ((sessions * minutes) / 7) * ((met - 1) * 3.5 * weightKg) / 200;
+    exerciseKcal = workoutKcalPerDay(input, weightKg);
     tdee = bmr * job + stepsKcal + exerciseKcal;
+  } else if (effectiveWorkout(input).sessionsPerWeek > 0 && effectiveWorkout(input).minutes > 0) {
+    // Nivel + duración completos: actividad base + calorías del entrenamiento.
+    exerciseKcal = workoutKcalPerDay(input, weightKg);
+    tdee = bmr * SIMPLE_BASE_MULTIPLIER + exerciseKcal;
   } else {
     tdee = bmr * ACTIVITY_MULTIPLIER[activityLevel];
   }
 
   // --- Mantenimiento ---
-  const useBodyType = input.useBodyTypeAdjustment ?? true;
   const state = input.physiologicalState ?? "NONE";
   const extraKcal = sex === "FEMALE" ? PHYSIOLOGICAL_EXTRA[state] : 0;
   const pregnantOrLactating = sex === "FEMALE" && state !== "NONE";
 
-  const formulaMaintenance =
-    tdee * (useBodyType ? BODY_TYPE_ADJUSTMENT[bodyType] : 1) + extraKcal;
+  const formulaMaintenance = tdee + extraKcal;
 
   // Los deportes no entran en la meta base: se suman el día que se marcan en "Hoy".
   const sportPlan = decodeSportPlan(input.sports);
@@ -384,8 +395,8 @@ export function calculateCalorieTargets(input: CalorieInput): CalorieTargets {
   const tefKcal = proteinG * 4 * 0.25 + carbsG * 4 * 0.07 + fatG * 9 * 0.02;
 
   // --- Hidratación ---
-  const exerciseHoursPerDay =
-    ((input.workoutsPerWeek ?? 0) * (input.workoutMinutes ?? 0)) / 7 / 60;
+  const workout = effectiveWorkout(input);
+  const exerciseHoursPerDay = (workout.sessionsPerWeek * workout.minutes) / 7 / 60;
   let water =
     weightKg * WATER_ML_PER_KG +
     exerciseHoursPerDay * 500 +

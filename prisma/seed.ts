@@ -74,6 +74,14 @@ const foods = [
   { name: "Tofu firme", category: "Leguminosas", icon: "🫛", servingUnit: "GRAMS_100", foodType: "PROTEINAS", calories: 144, protein: 15.8, carbs: 4.3, fat: 8.7 },
   { name: "Soja texturizada (seca)", category: "Leguminosas", icon: "🫘", servingUnit: "GRAMS_100", foodType: "PROTEINAS", calories: 330, protein: 51.5, carbs: 33.9, fat: 1.2 },
   { name: "Ricotta (leche entera)", category: "Huevos y lácteos", icon: "🧀", servingUnit: "GRAMS_100", foodType: "PROTEINAS", calories: 174, protein: 11.3, carbs: 3, fat: 13 },
+  // Misma fuente (USDA SR Legacy). Mantequilla de maní: "smooth style, with salt" (16098).
+  // Pata muslo: "leg, meat only, cooked, roasted" (05082), sin piel. Clara: "egg, white, raw, fresh"
+  // (17 kcal por clara grande de 33 g). Aceites: cucharadita de 4.5 g, como el de oliva.
+  { name: "Mantequilla de maní", category: "Aceites y grasas", icon: "🥜", servingUnit: "GRAMS_100", foodType: "GRASAS", calories: 598, protein: 22.2, carbs: 22.3, fat: 51.4 },
+  { name: "Aceite de girasol crudo (cucharadita, 4.5 g)", category: "Aceites y grasas", icon: "🌻", servingUnit: "UNIT", foodType: "GRASAS", calories: 40, protein: 0, carbs: 0, fat: 4.5 },
+  { name: "Aceite de maíz crudo (cucharadita, 4.5 g)", category: "Aceites y grasas", icon: "🌽", servingUnit: "UNIT", foodType: "GRASAS", calories: 40, protein: 0, carbs: 0, fat: 4.5 },
+  { name: "Pata muslo de pollo cocida (sin piel)", category: "Carnes", icon: "🍗", servingUnit: "GRAMS_100", foodType: "PROTEINAS", calories: 191, protein: 27, carbs: 0, fat: 8.4 },
+  { name: "Clara de huevo (unidad grande, 33 g)", category: "Huevos y lácteos", icon: "🥚", servingUnit: "UNIT", foodType: "PROTEINAS", calories: 17, protein: 3.6, carbs: 0.2, fat: 0.1 },
 ] as const;
 
 const sql = (v: string | number | null) =>

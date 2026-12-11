@@ -6,7 +6,7 @@ import { getTargetsForProfile } from "./targets";
 import { addDays, toDateKey } from "./date";
 import { entryMacros } from "./macros";
 import { dayHabitStatus, type DailyLogData } from "./daily-log";
-import { decodeSupplements } from "./supplements";
+import { decodeDoseIds, decodeSupplementPlan, doseIds } from "./supplements";
 import { decodeSportPlan, decodeSportsDone, sportsBonusKcal } from "./sports";
 import type { StatsDay, StatsResponse } from "./stats-types";
 
@@ -66,7 +66,7 @@ export async function buildStats(
 
   const todayKey = toDateKey(new Date());
   const current = {
-    supplements: decodeSupplements(profile.supplements),
+    supplements: doseIds(decodeSupplementPlan(profile.supplements)),
     waterGoalMl: targets.waterMl,
     todayKey,
   };
@@ -105,8 +105,8 @@ export async function buildStats(
       date,
       waterMl: log.waterMl,
       waterGoalMl: log.waterGoalMl,
-      supplementsPlanned: decodeSupplements(log.supplementsPlanned),
-      supplementsTaken: decodeSupplements(log.supplementsTaken),
+      supplementsPlanned: decodeDoseIds(log.supplementsPlanned),
+      supplementsTaken: decodeDoseIds(log.supplementsTaken),
       sportsDone: sports,
     };
     const habits = dayHabitStatus(date, logData, current);

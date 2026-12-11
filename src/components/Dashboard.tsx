@@ -18,7 +18,7 @@ import HydrationCard from "./HydrationCard";
 import SupplementsCard from "./SupplementsCard";
 import type { CalorieTargets } from "@/lib/calories";
 import { dayPlan, type DailyLogData } from "@/lib/daily-log";
-import { decodeSupplements, type Supplement } from "@/lib/supplements";
+import { decodeSupplementPlan, doseIds } from "@/lib/supplements";
 import {
   decodeSportPlan,
   sportCreditKcal,
@@ -120,7 +120,7 @@ export default function Dashboard({
   const saveSeq = useRef<Record<string, number>>({});
 
   const currentHabits = {
-    supplements: decodeSupplements(profile.supplements),
+    supplements: doseIds(decodeSupplementPlan(profile.supplements)),
     waterGoalMl: targets.waterMl,
     todayKey,
   };
@@ -172,7 +172,7 @@ export default function Dashboard({
   /** Actualiza el día al instante y lo guarda en segundo plano. */
   async function saveDailyLog(
     date: string,
-    change: { waterMl?: number; supplementsTaken?: Supplement[]; sportsDone?: SportDone[] }
+    change: { waterMl?: number; supplementsTaken?: string[]; sportsDone?: SportDone[] }
   ) {
     setDailyLogs((prev) => {
       const base: DailyLogData = prev[date] ?? {
@@ -205,7 +205,7 @@ export default function Dashboard({
     }
   }
 
-  function toggleSupplement(supplement: Supplement, checked: boolean) {
+  function toggleSupplement(supplement: string, checked: boolean) {
     const current = dayLog?.supplementsTaken ?? [];
     const next = checked
       ? [...new Set([...current, supplement])]
