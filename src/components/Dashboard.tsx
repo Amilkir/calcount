@@ -20,10 +20,11 @@ import type { CalorieTargets } from "@/lib/calories";
 import { dayPlan, type DailyLogData } from "@/lib/daily-log";
 import { decodeSupplementPlan, doseIds } from "@/lib/supplements";
 import {
+  activityCreditKcal,
   decodeSportPlan,
-  sportCreditKcal,
+  profileWorkoutPlan,
   sportsBonusKcal,
-  type Sport,
+  type ActivityId,
   type SportDone,
 } from "@/lib/sports";
 import SportsCard from "./SportsCard";
@@ -142,9 +143,14 @@ export default function Dashboard({
   }, [isToday, dayLog, targets]);
   const baseGoal = baseTargets.goalCalories;
 
-  // Deporte: la meta base no lo incluye; se suma lo marcado cada día (sobre todo como carbohidratos,
-  // porque la proteína y la grasa se calculan por kg de peso).
+  // Entrenamiento y deportes: la meta base no los incluye; se suma lo marcado cada día (sobre todo
+  // como carbohidratos, porque la proteína y la grasa se calculan por kg de peso).
+  const workoutPlan = profileWorkoutPlan(profile);
   const sportPlan = decodeSportPlan(profile.sports);
+  const activityPlan = [
+    ...(workoutPlan ? [workoutPlan] : []),
+    ...sportPlan.map((p) => ({ sport: p.sport as ActivityId, minutes: p.minutes })),
+  ];
   const sportsDone = dayLog?.sportsDone ?? [];
   const sportBonus = sportsBonusKcal(sportsDone);
   const goalCalories = baseGoal + sportBonus;
@@ -156,8 +162,8 @@ export default function Dashboard({
     }),
     [baseTargets, goalCalories, sportBonus]
   );
-  const creditFor = (sport: Sport, minutes: number) =>
-    sportCreditKcal(sport, minutes, profile.weightKg, profile.goal);
+  const creditFor = (sport: ActivityId, minutes: number) =>
+    activityCreditKcal(sport, minutes, profile.weightKg, profile.goal);
 
   useEffect(() => {
     let cancelled = false;
@@ -338,11 +344,10 @@ export default function Dashboard({
 
       {!loading && <TargetsPanel targets={dayTargets} entries={entries ?? []} />}
 
-      {(sportPlan.length > 0 || sportsDone.length > 0) && (
+      {(activityPlan.length > 0 || sportsDone.length > 0) && (
         <SportsCard
-          plan={sportPlan}
+          plan={activityPlan}
           done={sportsDone}
-          isToday={isToday}
           creditFor={creditFor}
           onChange={(next) => saveDailyLog(dateKey, { sportsDone: next })}
         />

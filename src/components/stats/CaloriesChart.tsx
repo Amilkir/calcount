@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { StatsDay } from "@/lib/stats-types";
 import { ON_TARGET_PCT } from "@/lib/stats-types";
 import { dayStatus, deviation, fmt, longDay, shortDay, signed, type DayStatus } from "@/lib/stats-calc";
-import { SPORT_LABELS } from "@/lib/sports";
+import { activityLabel } from "@/lib/sports";
 import {
   AXIS_TEXT,
   ChartCard,
@@ -148,7 +148,7 @@ function DayTooltip({ day }: { day: StatsDay }) {
       )}
       {day.sports.length > 0 && (
         <span className="text-neutral-500">
-          Deporte: {day.sports.map((s) => SPORT_LABELS[s.sport]).join(", ")} (+{fmt(day.sportKcal)} kcal)
+          Deporte: {day.sports.map((s) => activityLabel(s.sport)).join(", ")} (+{fmt(day.sportKcal)} kcal)
         </span>
       )}
       <span className="text-neutral-400">Toca para abrir el día</span>

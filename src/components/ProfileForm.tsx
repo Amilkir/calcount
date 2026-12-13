@@ -101,6 +101,9 @@ export const MAX_NAME_LENGTH = 50;
 
 export const INPUT_CLASS = "rounded-lg border border-neutral-300 px-3 py-2";
 
+/** Orden alfabético por etiqueta (Femenino antes que Masculino). */
+export const SEX_OPTIONS = [...Object.values(Sex)].sort((a, b) => compareEs(SEX_LABELS[a], SEX_LABELS[b]));
+
 type WizardTab = "body" | "metabolism" | "activity" | "goal";
 
 const WIZARD_TABS: { id: WizardTab; label: string }[] = [
@@ -187,6 +190,7 @@ export function SelectField<T extends string>({
   labels,
   className,
   hideLabel,
+  required = false,
 }: {
   label: string;
   hint?: string;
@@ -196,13 +200,15 @@ export function SelectField<T extends string>({
   labels: Record<T, string>;
   className?: string;
   hideLabel?: boolean;
+  required?: boolean;
 }) {
   return (
-    <Field label={label} hint={hint} className={className} hideLabel={hideLabel}>
+    <Field label={label} hint={hint} className={className} hideLabel={hideLabel} required={required}>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
         className={INPUT_CLASS}
+        required={required}
       >
         {options.map((o) => (
           <option key={o} value={o}>
@@ -983,8 +989,9 @@ export default function ProfileForm({
           label="Sexo"
           value={values.sex}
           onChange={(v) => update("sex", v)}
-          options={Object.values(Sex)}
+          options={SEX_OPTIONS}
           labels={SEX_LABELS}
+          required
         />
 
         <NumberField
@@ -1012,61 +1019,46 @@ export default function ProfileForm({
       </Section>
       )}
 
-      {wizard ? (
+      <div role="tablist" aria-label="Datos para personalizar" className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
+        {WIZARD_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`w-full rounded-full border px-4 py-2 text-center text-sm font-medium sm:w-auto ${
+              tab === t.id
+                ? "border-brand-700 bg-brand-700 text-white"
+                : "border-neutral-300 text-neutral-700 hover:bg-neutral-50"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      {tab === "body" && bodySection}
+      {tab === "metabolism" && (
+        <Section
+          title="Metabolismo y salud"
+          description="Ajustes avanzados; los valores por defecto funcionan bien para la mayoría."
+        >
+          {metabolismSection(true)}
+          {lifestyleSection(true)}
+          {supplementsSection(true)}
+        </Section>
+      )}
+      {tab === "activity" && (
         <>
-          <div role="tablist" aria-label="Datos para personalizar" className="flex flex-wrap gap-2">
-            {WIZARD_TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                onClick={() => setTab(t.id)}
-                className={`rounded-full border px-4 py-2 text-sm font-medium ${
-                  tab === t.id
-                    ? "border-brand-700 bg-brand-700 text-white"
-                    : "border-neutral-300 text-neutral-700 hover:bg-neutral-50"
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-          {tab === "body" && bodySection}
-          {tab === "metabolism" && (
-            <Section
-              title="Metabolismo y salud"
-              description="Ajustes avanzados; los valores por defecto funcionan bien para la mayoría."
-            >
-              {metabolismSection(true)}
-              {lifestyleSection(true)}
-              {supplementsSection(true)}
-            </Section>
-          )}
-          {tab === "activity" && (
-            <>
-              {activitySection}
-              {sportsSection}
-            </>
-          )}
-          {tab === "goal" && (
-            <>
-              {goalSection}
-              {macrosSection}
-            </>
-          )}
-        </>
-      ) : (
-        <>
-          {bodySection}
           {activitySection}
           {sportsSection}
+        </>
+      )}
+      {tab === "goal" && (
+        <>
           {goalSection}
-          {metabolismSection()}
           {macrosSection}
-          {lifestyleSection()}
-          {supplementsSection()}
-          {dynamicSection}
+          {!wizard && dynamicSection}
         </>
       )}
 
@@ -1079,11 +1071,8 @@ export default function ProfileForm({
           {BMR_FORMULA_LABELS[targets.bmrFormulaUsed].split(" (")[0]}
         </p>
         <p>Gasto total (TDEE): {targets.tdee} kcal/día</p>
-        <p>Mantenimiento: {targets.maintenanceCalories} kcal/día</p>
-        <p>Déficit (pérdida de grasa): {targets.deficitCalories} kcal/día</p>
-        <p>Superávit (aumento de masa): {targets.surplusCalories} kcal/día</p>
         <p className="mt-1 font-semibold">
-          Meta seleccionada: {goalCalories} kcal/día
+          Meta seleccionada: {GOAL_LABELS[values.goal]} · {goalCalories} kcal/día
           {savedGoal != null && savedGoal !== goalCalories && (
             <span className="ml-2 rounded-full bg-white px-2 py-0.5 text-xs font-bold text-lagoon-700">
               {goalCalories > savedGoal ? "+" : ""}

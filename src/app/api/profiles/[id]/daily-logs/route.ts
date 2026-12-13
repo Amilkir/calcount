@@ -5,7 +5,7 @@ import { authorizeProfile } from "@/lib/session";
 import type { DailyLogData } from "@/lib/daily-log";
 import { dayLogSnapshot, isSnapshotDate } from "@/lib/targets";
 import { decodeDoseIds, parseDoseIds } from "@/lib/supplements";
-import { decodeSportsDone, parseSportsDoneInput, sportCreditKcal } from "@/lib/sports";
+import { activityCreditKcal, decodeSportsDone, parseSportsDoneInput } from "@/lib/sports";
 import { isFiniteNumber, isNonEmptyString } from "@/lib/validate";
 
 type Context = { params: Promise<{ id: string }> };
@@ -94,7 +94,7 @@ export async function PUT(request: NextRequest, context: Context) {
     }
     const { weightKg, goal } = auth.profile;
     data.sportsDone = JSON.stringify(
-      done.map((d) => ({ ...d, kcal: sportCreditKcal(d.sport, d.minutes, weightKg, goal) }))
+      done.map((d) => ({ ...d, kcal: activityCreditKcal(d.sport, d.minutes, weightKg, goal) }))
     );
   }
 

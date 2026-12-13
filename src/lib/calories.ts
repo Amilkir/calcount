@@ -11,7 +11,13 @@ import type {
   ThyroidCondition,
   WorkoutType,
 } from "@/generated/prisma/enums";
-import { averageDailySportKcal, decodeSportPlan, type SportPlan } from "./sports";
+import {
+  WORKOUT_MET,
+  averageDailySportKcal,
+  decodeSportPlan,
+  profileWorkoutPlan,
+  type SportPlan,
+} from "./sports";
 
 const ACTIVITY_MULTIPLIER: Record<ActivityLevel, number> = {
   SEDENTARY: 1.2,
@@ -36,15 +42,6 @@ const JOB_MULTIPLIER: Record<JobActivity, number> = {
   LIGHT: 1.3,
   MODERATE: 1.4,
   HEAVY: 1.55,
-};
-
-// Equivalente metabólico (MET) típico de cada tipo de entrenamiento.
-const WORKOUT_MET: Record<WorkoutType, number> = {
-  HIIT: 8,
-  RUNNING: 9, // Running / Spinning
-  FUNCTIONAL: 7, // Funcional / Crossfit
-  STRENGTH: 5, // Musculación
-  YOGA_PILATES: 3,
 };
 
 // Energía extra diaria por estado fisiológico (kcal/día).
@@ -266,23 +263,18 @@ export function calculateCalorieTargets(input: CalorieInput): CalorieTargets {
     );
   }
 
-  // --- Gasto energético total ---
+  // --- Gasto energético total (sin entrenamiento ni deportes; se suman los días marcados en "Hoy") ---
   let tdee: number;
   let stepsKcal = 0;
-  let exerciseKcal = 0;
+  const exerciseKcal = 0;
   if (input.activityMode === "DETAILED") {
     const job = JOB_MULTIPLIER[input.jobActivity ?? "SEDENTARY"];
     const steps = Math.min(input.dailySteps ?? 0, 30000);
     stepsKcal =
       Math.max(0, steps - BASELINE_STEPS) * KCAL_PER_STEP_PER_KG * weightKg;
-    exerciseKcal = workoutKcalPerDay(input, weightKg);
-    tdee = bmr * job + stepsKcal + exerciseKcal;
-  } else if (effectiveWorkout(input).sessionsPerWeek > 0 && effectiveWorkout(input).minutes > 0) {
-    // Nivel + duración completos: actividad base + calorías del entrenamiento.
-    exerciseKcal = workoutKcalPerDay(input, weightKg);
-    tdee = bmr * SIMPLE_BASE_MULTIPLIER + exerciseKcal;
+    tdee = bmr * job + stepsKcal;
   } else {
-    tdee = bmr * ACTIVITY_MULTIPLIER[activityLevel];
+    tdee = bmr * SIMPLE_BASE_MULTIPLIER;
   }
 
   // --- Mantenimiento ---
@@ -292,20 +284,21 @@ export function calculateCalorieTargets(input: CalorieInput): CalorieTargets {
 
   const formulaMaintenance = tdee + extraKcal;
 
-  // Los deportes no entran en la meta base: se suman el día que se marcan en "Hoy".
+  // Entrenamientos y deportes no entran en la meta base: se suman el día que se marcan en "Hoy".
   const sportPlan = decodeSportPlan(input.sports);
   const sportAvgKcal = averageDailySportKcal(sportPlan, weightKg);
-  if (sportPlan.length > 0) {
+  const workoutAvgKcal = workoutKcalPerDay(input, weightKg);
+  if (sportPlan.length > 0 || profileWorkoutPlan({ ...input, activityLevel }) != null) {
     notes.push(
-      "Tus deportes no están incluidos en esta meta: se suman los días que los marcas en «Hoy»."
+      "Tus entrenamientos y deportes no están incluidos en esta meta: se suman los días que los marcas en «Hoy»."
     );
   }
 
   let maintenance = formulaMaintenance;
   let maintenanceSource: "formula" | "adaptive" = "formula";
   if (input.observedTdee != null && Number.isFinite(input.observedTdee)) {
-    // El gasto observado ya incluye el deporte promedio; se descuenta para no sumarlo dos veces.
-    const observedBase = input.observedTdee - sportAvgKcal;
+    // El gasto observado ya incluye entrenamiento y deporte promedio; se descuentan para no sumarlos dos veces.
+    const observedBase = input.observedTdee - sportAvgKcal - workoutAvgKcal;
     maintenance = Math.min(
       formulaMaintenance * (1 + ADAPTIVE_CLAMP),
       Math.max(formulaMaintenance * (1 - ADAPTIVE_CLAMP), observedBase)
