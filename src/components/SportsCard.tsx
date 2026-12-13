@@ -6,20 +6,19 @@ import SportIcon from "./SportIcon";
 import DecimalInput from "./DecimalInput";
 import {
   MAX_SPORT_MINUTES,
-  SPORT_LABELS,
+  activityLabel,
   sportsBonusKcal,
-  type Sport,
+  type ActivityId,
   type SportDone,
-  type SportPlan,
 } from "@/lib/sports";
 
-/** Minutos de un deporte marcado: se editan libremente y se guardan al salir del campo. */
+/** Minutos de un entrenamiento o deporte marcado: se editan libremente y se guardan al salir del campo. */
 function MinutesInput({
   sport,
   minutes,
   onCommit,
 }: {
-  sport: Sport;
+  sport: ActivityId;
   minutes: number;
   onCommit: (minutes: number) => void;
 }) {
@@ -53,7 +52,7 @@ function MinutesInput({
             commit();
           }
         }}
-        aria-label={`Minutos de ${SPORT_LABELS[sport]}`}
+        aria-label={`Minutos de ${activityLabel(sport)}`}
         className="w-16 rounded-lg border border-neutral-300 px-2 py-1 text-sm text-neutral-800"
       />
       min
@@ -64,25 +63,23 @@ function MinutesInput({
 export default function SportsCard({
   plan,
   done,
-  isToday,
   creditFor,
   onChange,
 }: {
-  plan: SportPlan[];
+  plan: { sport: ActivityId; minutes: number }[];
   done: SportDone[];
-  isToday: boolean;
   /** Kcal que se sumarían a la meta por `minutes` de `sport`. */
-  creditFor: (sport: Sport, minutes: number) => number;
+  creditFor: (sport: ActivityId, minutes: number) => number;
   onChange: (done: SportDone[]) => void;
 }) {
-  // Los deportes del perfil, más los que se marcaron ese día y ya no están en el perfil.
-  const sports: { sport: Sport; minutes: number }[] = [
+  // Los entrenamientos y deportes del perfil, más los que se marcaron ese día y ya no están en el perfil.
+  const sports: { sport: ActivityId; minutes: number }[] = [
     ...plan.map((p) => ({ sport: p.sport, minutes: p.minutes })),
     ...done.filter((d) => !plan.some((p) => p.sport === d.sport)),
   ];
   const bonus = sportsBonusKcal(done);
 
-  function toggle(sport: Sport, minutes: number, checked: boolean) {
+  function toggle(sport: ActivityId, minutes: number, checked: boolean) {
     onChange(
       checked
         ? [...done, { sport, minutes, kcal: creditFor(sport, minutes) }]
@@ -90,7 +87,7 @@ export default function SportsCard({
     );
   }
 
-  function setMinutes(sport: Sport, minutes: number) {
+  function setMinutes(sport: ActivityId, minutes: number) {
     onChange(
       done.map((d) => (d.sport === sport ? { sport, minutes, kcal: creditFor(sport, minutes) } : d))
     );
@@ -99,9 +96,7 @@ export default function SportsCard({
   return (
     <div className="flex flex-col gap-3 rounded-xl border border-neutral-200 bg-white/70 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-semibold text-neutral-800">
-          {isToday ? "¿Hiciste deporte hoy?" : "¿Hiciste deporte este día?"}
-        </h3>
+        <h3 className="font-semibold text-neutral-800">Entrenamiento / Deportes</h3>
         {bonus > 0 && (
           <span className="inline-flex items-center gap-1 rounded-md bg-lagoon-100 px-2 py-0.5 text-xs font-semibold text-lagoon-700">
             <CheckIcon size={12} /> +{Math.round(bonus)} kcal a tu meta
@@ -126,7 +121,7 @@ export default function SportsCard({
                   className="h-5 w-5 accent-lagoon-600"
                 />
                 <SportIcon sport={sport} size={16} />
-                <span className="text-sm text-neutral-800">{SPORT_LABELS[sport]}</span>
+                <span className="text-sm text-neutral-800">{activityLabel(sport)}</span>
               </label>
               {checked ? (
                 <span className="flex items-center gap-2">

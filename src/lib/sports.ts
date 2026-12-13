@@ -1,7 +1,13 @@
-// Deportes de alta intensidad, separados del entrenamiento regular (gimnasio, rutina).
-// No suman a la meta base del perfil: se suman el día que se marcan como hechos.
+// Deportes y entrenamientos regulares: no suman a la meta base del perfil;
+// se suman el día que se marcan como hechos en «Hoy».
 // Se guardan como JSON en Profile.sports (plan) y DailyLog.sportsDone (lo hecho cada día).
-import type { Goal } from "@/generated/prisma/enums";
+import {
+  WorkoutType,
+  type ActivityLevel,
+  type ActivityMode,
+  type Goal,
+} from "@/generated/prisma/enums";
+import { WORKOUT_TYPE_LABELS } from "./labels";
 
 export const SPORTS = [
   "FOOTBALL",
@@ -66,9 +72,61 @@ export interface SportPlan {
   perWeek: number;
 }
 
-/** Un deporte hecho un día, con las kcal que se sumaron a la meta (ya ajustadas). */
+// Equivalente metabólico (MET) típico de cada tipo de entrenamiento.
+export const WORKOUT_MET: Record<WorkoutType, number> = {
+  HIIT: 8,
+  RUNNING: 9, // Running / Spinning
+  FUNCTIONAL: 7, // Funcional / Crossfit
+  STRENGTH: 5, // Musculación
+  YOGA_PILATES: 3,
+};
+
+const WORKOUT_PREFIX = "WORKOUT:";
+const WORKOUT_TYPES = Object.values(WorkoutType) as WorkoutType[];
+export type WorkoutActivityId = `${typeof WORKOUT_PREFIX}${WorkoutType}`;
+export type ActivityId = Sport | WorkoutActivityId;
+
+export function workoutActivityId(type: WorkoutType): WorkoutActivityId {
+  return `${WORKOUT_PREFIX}${type}`;
+}
+
+export function parseWorkoutActivityId(value: unknown): WorkoutType | null {
+  if (typeof value !== "string" || !value.startsWith(WORKOUT_PREFIX)) return null;
+  const raw = value.slice(WORKOUT_PREFIX.length);
+  return (WORKOUT_TYPES as string[]).includes(raw) ? (raw as WorkoutType) : null;
+}
+
+export function isActivityId(value: unknown): value is ActivityId {
+  return isSport(value) || parseWorkoutActivityId(value) !== null;
+}
+
+export function activityLabel(id: ActivityId): string {
+  const workout = parseWorkoutActivityId(id);
+  return workout ? WORKOUT_TYPE_LABELS[workout] : SPORT_LABELS[id as Sport];
+}
+
+export function profileWorkoutPlan(profile: {
+  activityMode?: ActivityMode | null;
+  activityLevel: ActivityLevel;
+  workoutsPerWeek?: number | null;
+  workoutMinutes?: number | null;
+  workoutType?: WorkoutType | null;
+}): { sport: WorkoutActivityId; minutes: number } | null {
+  const hasFreq =
+    profile.activityMode === "DETAILED"
+      ? (profile.workoutsPerWeek ?? 0) > 0
+      : profile.activityLevel !== "SEDENTARY";
+  const hasDuration = profile.workoutMinutes != null && profile.workoutMinutes > 0;
+  if (!hasFreq && !hasDuration) return null;
+  return {
+    sport: workoutActivityId(profile.workoutType ?? "STRENGTH"),
+    minutes: hasDuration ? profile.workoutMinutes! : DEFAULT_SPORT_MINUTES,
+  };
+}
+
+/** Un deporte o entrenamiento hecho un día, con las kcal que se sumaron a la meta (ya ajustadas). */
 export interface SportDone {
-  sport: Sport;
+  sport: ActivityId;
   minutes: number;
   kcal: number;
 }
@@ -82,9 +140,14 @@ const validMinutes = (v: unknown): v is number =>
 const validPerWeek = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 14;
 
+/** Kcal netas de una actividad (se resta 1 MET de reposo para no duplicar el metabolismo basal). */
+function netMetBurnKcal(met: number, minutes: number, weightKg: number): number {
+  return (minutes * (met - 1) * 3.5 * weightKg) / 200;
+}
+
 /** Kcal netas de un deporte (se resta 1 MET de reposo para no duplicar el metabolismo basal). */
 export function sportBurnKcal(sport: Sport, minutes: number, weightKg: number): number {
-  return (minutes * (SPORT_MET[sport] - 1) * 3.5 * weightKg) / 200;
+  return netMetBurnKcal(SPORT_MET[sport], minutes, weightKg);
 }
 
 /** Kcal que se suman a la meta del día por haber hecho el deporte. */
@@ -95,6 +158,18 @@ export function sportCreditKcal(
   goal: Goal
 ): number {
   return Math.round(sportBurnKcal(sport, minutes, weightKg) * SPORT_CREDIT[goal]);
+}
+
+/** Kcal que se suman a la meta del día por un deporte o entrenamiento del perfil. */
+export function activityCreditKcal(
+  id: ActivityId,
+  minutes: number,
+  weightKg: number,
+  goal: Goal
+): number {
+  const workout = parseWorkoutActivityId(id);
+  const met = workout ? WORKOUT_MET[workout] : SPORT_MET[id as Sport];
+  return Math.round(netMetBurnKcal(met, minutes, weightKg) * SPORT_CREDIT[goal]);
 }
 
 /** Gasto diario promedio de los deportes del perfil (sin ajustar por objetivo). */
@@ -118,14 +193,14 @@ export function parseSportPlan(value: unknown): SportPlan[] | null {
   return plan;
 }
 
-/** Valida los deportes marcados en un día: [{ sport, minutes }], sin repetir. */
-export function parseSportsDoneInput(value: unknown): { sport: Sport; minutes: number }[] | null {
-  if (!Array.isArray(value) || value.length > SPORTS.length) return null;
-  const seen = new Set<Sport>();
-  const done: { sport: Sport; minutes: number }[] = [];
+/** Valida los deportes/entrenamientos marcados en un día: [{ sport, minutes }], sin repetir. */
+export function parseSportsDoneInput(value: unknown): { sport: ActivityId; minutes: number }[] | null {
+  if (!Array.isArray(value) || value.length > SPORTS.length + WORKOUT_TYPES.length) return null;
+  const seen = new Set<ActivityId>();
+  const done: { sport: ActivityId; minutes: number }[] = [];
   for (const raw of value) {
     const { sport, minutes } = (raw ?? {}) as Record<string, unknown>;
-    if (!isSport(sport) || seen.has(sport) || !validMinutes(minutes)) return null;
+    if (!isActivityId(sport) || seen.has(sport) || !validMinutes(minutes)) return null;
     seen.add(sport);
     done.push({ sport, minutes });
   }
@@ -155,11 +230,11 @@ export function decodeSportPlan(value: string | SportPlan[] | null | undefined):
   });
 }
 
-/** Lee los deportes hechos en un día. */
+/** Lee los deportes y entrenamientos hechos en un día. */
 export function decodeSportsDone(json: string | null | undefined): SportDone[] {
   return readJson(json).flatMap((raw) => {
     const { sport, minutes, kcal } = (raw ?? {}) as Record<string, unknown>;
-    if (!isSport(sport) || !validMinutes(minutes) || typeof kcal !== "number" || kcal < 0) return [];
+    if (!isActivityId(sport) || !validMinutes(minutes) || typeof kcal !== "number" || kcal < 0) return [];
     return [{ sport, minutes, kcal }];
   });
 }

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { StatsDay } from "@/lib/stats-types";
 import { MEAL_SLOT_LABELS } from "@/lib/labels";
-import { SPORT_LABELS } from "@/lib/sports";
+import { activityLabel, type ActivityId } from "@/lib/sports";
 import {
   MACRO_KEYS,
   MACRO_TARGET,
@@ -83,7 +83,7 @@ export function HabitsCard({
               <p className="text-xs text-neutral-500">
                 +{fmt(sportKcal)} kcal sumadas a tus metas
                 {sportCount.size > 0 &&
-                  ` · ${[...sportCount].map(([s, n]) => `${SPORT_LABELS[s as keyof typeof SPORT_LABELS]} ${n}`).join(", ")}`}
+                  ` · ${[...sportCount].map(([s, n]) => `${activityLabel(s as ActivityId)} ${n}`).join(", ")}`}
               </p>
             </div>
           </div>
@@ -174,7 +174,7 @@ export function DaysTable({ days, profileId }: { days: StatsDay[]; profileId: st
                   </td>
                 )}
                 <td className="py-2 pr-3 text-neutral-600">
-                  {d.sports.length ? d.sports.map((s) => SPORT_LABELS[s.sport]).join(", ") : "—"}
+                  {d.sports.length ? d.sports.map((s) => activityLabel(s.sport)).join(", ") : "—"}
                 </td>
                 <td className="py-2 text-right">
                   <Link

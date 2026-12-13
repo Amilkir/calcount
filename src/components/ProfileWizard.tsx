@@ -9,8 +9,8 @@ import ProfileForm, {
   INPUT_CLASS,
   MAX_NAME_LENGTH,
   NumberField,
+  SEX_OPTIONS,
 } from "./ProfileForm";
-import { compareEs } from "@/lib/text";
 import { calculateCalorieTargets, targetForGoal } from "@/lib/calories";
 import { BMR_FORMULA_LABELS, GOAL_LABELS, SEX_LABELS } from "@/lib/labels";
 import { DEFAULT_PROFILE_VALUES, type ProfileFormValues } from "@/lib/profile-form";
@@ -29,9 +29,6 @@ const STEP1_VALUES: ProfileFormValues = {
   activityLevel: "SEDENTARY",
   bmrFormula: "AUTO",
 };
-
-/** Orden alfabético por etiqueta (Femenino antes que Masculino). */
-const SEX_OPTIONS = [...Object.values(Sex)].sort((a, b) => compareEs(SEX_LABELS[a], SEX_LABELS[b]));
 
 const TODAY_HREF = "/";
 const PROFILE_HREF = "/profile";
