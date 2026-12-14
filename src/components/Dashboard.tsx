@@ -12,7 +12,6 @@ import CalorieSummary from "./CalorieSummary";
 import MacroPieChart from "./MacroPieChart";
 import MealSlotSection, { type EntryUpdate } from "./MealSlotSection";
 import AddEntryModal, { type NewEntryPayload } from "./AddEntryModal";
-import TargetsPanel from "./TargetsPanel";
 import WeightTracker from "./WeightTracker";
 import HydrationCard from "./HydrationCard";
 import SupplementsCard from "./SupplementsCard";
@@ -340,9 +339,11 @@ export default function Dashboard({
         <CalorieSummary consumed={consumed} goalCalories={goalCalories} />
       )}
 
-      {loading ? <MacroPieChartSkeleton /> : <MacroPieChart entries={entries ?? []} />}
-
-      {!loading && <TargetsPanel targets={dayTargets} entries={entries ?? []} />}
+      {loading ? (
+        <MacroPieChartSkeleton />
+      ) : (
+        <MacroPieChart entries={entries ?? []} targets={dayTargets} />
+      )}
 
       {(activityPlan.length > 0 || sportsDone.length > 0) && (
         <SportsCard

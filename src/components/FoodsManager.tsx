@@ -307,7 +307,7 @@ export default function FoodsManager({ foods }: { foods: Food[] }) {
               </label>
             ))}
             <p className="text-xs text-neutral-500 sm:col-span-3">
-              Por {SERVING_UNIT_LABELS[form.servingUnit]}. Con los macros, el panel del día calcula tus gramos reales.
+              Los gramos que debes completar de cada macronutriente son {SERVING_UNIT_LABELS[form.servingUnit]}. Si los completas, tus macros del día se calculan con datos exactos; si los dejas vacíos, se estiman según el tipo de alimento.
             </p>
           </div>
 
