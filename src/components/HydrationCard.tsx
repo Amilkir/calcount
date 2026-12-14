@@ -1,6 +1,6 @@
 import { CheckIcon, DropIcon } from "./icons";
 const GLASS_ML = 250;
-const MAX_GLASSES = 16;
+const MAX_SEGMENTS = 16;
 
 const liters = (ml: number) => (ml / 1000).toFixed(2);
 
@@ -15,7 +15,7 @@ export default function HydrationCard({
 }) {
   const reached = goalMl > 0 && waterMl >= goalMl;
   const percent = goalMl > 0 ? Math.min(100, (waterMl / goalMl) * 100) : 0;
-  const glasses = Math.min(MAX_GLASSES, Math.max(1, Math.ceil(goalMl / GLASS_ML)));
+  const segments = Math.min(MAX_SEGMENTS, Math.max(1, Math.ceil(goalMl / GLASS_ML)));
   const filled = Math.floor(waterMl / GLASS_ML);
   const remaining = Math.max(0, goalMl - waterMl);
 
@@ -46,48 +46,52 @@ export default function HydrationCard({
         <span className="ml-1 text-sm font-normal text-neutral-500">/ {liters(goalMl)} L</span>
       </p>
 
-      <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
-        <div
-          className={`h-full rounded-full transition-all ${reached ? "bg-lagoon-500" : "bg-water-500"}`}
-          style={{ width: `${percent}%` }}
-        />
-      </div>
-
-      {/* Cada vaso son 250 ml: tocar un vaso fija el total hasta él; tocar el último lleno lo vacía. */}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Vasos de agua">
-        {Array.from({ length: glasses }, (_, i) => {
-          const isFilled = i < filled;
+      {/* Un segmento por cada 250 ml: tocar uno fija el total hasta él; tocar el último lleno lo vacía. */}
+      <div className="flex gap-1" role="group" aria-label="Progreso de hidratación">
+        {Array.from({ length: segments }, (_, i) => {
+          const fill = Math.min(100, Math.max(0, ((waterMl - i * GLASS_ML) / GLASS_ML) * 100));
           return (
             <button
               type="button"
               key={i}
               onClick={() => onChange(i + 1 === filled ? i * GLASS_ML : (i + 1) * GLASS_ML)}
-              aria-label={`${i + 1} ${i === 0 ? "vaso" : "vasos"} (${(i + 1) * GLASS_ML} ml)`}
-              aria-pressed={isFilled}
-              className={`h-9 w-7 rounded-b-lg rounded-t-sm border-2 transition-colors ${
-                isFilled
-                  ? "border-water-500 bg-water-400"
-                  : "border-water-200 bg-white hover:bg-water-50"
-              }`}
-            />
+              aria-label={`${(i + 1) * GLASS_ML} ml`}
+              aria-pressed={i < filled}
+              className="group flex h-6 flex-1 items-center"
+            >
+              <span className="block h-2.5 w-full overflow-hidden rounded-full bg-neutral-100 transition-colors group-hover:bg-water-200">
+                <span
+                  className={`block h-full rounded-full transition-all ${reached ? "bg-lagoon-500" : "bg-water-500"}`}
+                  style={{ width: `${fill}%` }}
+                />
+              </span>
+            </button>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={() => onChange(Math.max(0, waterMl - GLASS_ML))}
           disabled={waterMl === 0}
-          className="btn-secondary"
+          className="btn-secondary justify-center whitespace-nowrap px-2"
         >
           − 250 ml
         </button>
-        <button type="button" onClick={() => onChange(waterMl + GLASS_ML)} className="btn-secondary">
-          + Vaso (250 ml)
+        <button
+          type="button"
+          onClick={() => onChange(waterMl + GLASS_ML)}
+          className="btn-secondary justify-center whitespace-nowrap px-2"
+        >
+          + 250 ml
         </button>
-        <button type="button" onClick={() => onChange(waterMl + 500)} className="btn-secondary">
-          + Botella (500 ml)
+        <button
+          type="button"
+          onClick={() => onChange(waterMl + 500)}
+          className="btn-secondary justify-center whitespace-nowrap px-2"
+        >
+          + 500 ml
         </button>
       </div>
     </div>

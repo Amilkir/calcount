@@ -26,25 +26,88 @@ const SECTIONS: { title: string; items: Faq[] }[] = [
                 <strong>Metabolismo basal (BMR):</strong> lo que gastas en reposo. Por defecto se usa
                 Mifflin-St Jeor (peso, altura, edad y sexo). Si conoces tu % de grasa, o lo estimamos con
                 las medidas de cuello y cintura, se usa Katch-McArdle, que parte de tu masa magra.
-                También puedes elegir Harris-Benedict.
+                También puedes elegir Harris-Benedict. Si indicas hipotiroidismo o hipertiroidismo, el BMR
+                se ajusta ±5 %.
               </li>
               <li>
-                <strong>Gasto total (TDEE):</strong> el BMR multiplicado por tu nivel de actividad (de
-                1,2 a 1,725); si indicas tipo y duración de tu entrenamiento, se suman sus calorías
-                a la actividad base. En el modo detallado se suman por separado tu actividad diaria, los pasos por
-                encima de 3 000 y las calorías de tus entrenamientos.
+                <strong>Gasto diario base (sin entrenar):</strong> el BMR multiplicado por tu actividad
+                cotidiana. En el modo simple es siempre ×1,2 (vida sedentaria); en el modo detallado
+                depende de tu actividad diaria (de ×1,2 a ×1,55) más las calorías de los pasos que dés
+                por encima de 3 000. <strong>Tus entrenamientos y deportes no entran aquí</strong>: se
+                suman el día que los haces (ver más abajo).
               </li>
               <li>
-                <strong>Meta según tu objetivo:</strong> mantenimiento = tu gasto total; déficit = 20 %
+                <strong>Meta según tu objetivo:</strong> mantenimiento = tu gasto base; déficit = 20 %
                 menos (o el ritmo semanal que elijas); superávit = 10 % más. Por seguridad, el déficit no
                 baja de 1 500 kcal en hombres ni de 1 200 kcal en mujeres (salvo que tu mantenimiento ya
                 sea menor).
               </li>
             </ol>
             <p>
-              También se consideran el embarazo, la lactancia y las condiciones de tiroides. En tu perfil
-              ves el detalle de cada número.
+              En embarazo (2.º y 3.er trimestre) y lactancia se suman calorías extra a tu gasto y no se
+              aplica déficit. En tu perfil ves el detalle de cada número.
             </p>
+          </>
+        ),
+      },
+      {
+        q: "¿Cómo cuentan mis entrenamientos y deportes? ¿Por qué no están en mi meta?",
+        a: (
+          <>
+            <p>
+              Tu meta base es la de un día sin ejercicio. Cuando entrenas, marcas la actividad en la
+              pestaña «Hoy» (con los minutos que hiciste) y esas calorías se suman a la meta de ese día.
+              Así, los días de descanso no comes de más y los días de entrenamiento tienes más margen.
+            </p>
+            <p>
+              Las calorías se calculan con el tipo de actividad (su MET), tu peso y los minutos, restando
+              lo que ya gastas en reposo. Como estas estimaciones suelen ser algo altas, solo se suma una
+              parte según tu objetivo: 65 % en déficit, 95 % en mantenimiento y 100 % en superávit.
+            </p>
+            <p>
+              Los tipos de entrenamiento tienen distinta intensidad: por ejemplo, HIIT y running gastan
+              más por minuto que musculación, y yoga o pilates, menos.
+            </p>
+          </>
+        ),
+      },
+      {
+        q: "¿Qué datos debo completar en mi perfil y qué debo tener en cuenta?",
+        a: (
+          <>
+            <p>Elige el modo de actividad que mejor describa tu rutina:</p>
+            <ul className="ml-5 list-disc space-y-1">
+              <li>
+                <strong>Modo simple:</strong> tu gasto base es BMR ×1,2 para todos. El nivel de actividad
+                (sedentario, ligero, moderado o activo) solo indica cuántos días entrenas por semana, y
+                «Sedentario» significa que no entrenas. No cambia la meta base: define si tu
+                entrenamiento aparece para marcarlo en «Hoy» y cuánta agua se te recomienda.
+              </li>
+              <li>
+                <strong>Modo detallado:</strong> indica tu actividad diaria fuera del ejercicio (trabajo,
+                hogar) y tus pasos diarios. Más preciso si los conoces.
+              </li>
+            </ul>
+            <p>Para no contar de más, ten en cuenta:</p>
+            <ul className="ml-5 list-disc space-y-1">
+              <li>
+                <strong>No incluyas tu entrenamiento</strong> al describir tu actividad diaria ni
+                al contar tus pasos: el ejercicio se suma aparte, el día que lo marcas en «Hoy».
+              </li>
+              <li>
+                Indica el <strong>tipo y la duración típica</strong> de tu entrenamiento (por defecto, 60
+                minutos); de ahí salen las calorías que se suman al marcarlo y parte de tu agua
+                recomendada.
+              </li>
+              <li>
+                Si conoces tu <strong>% de grasa</strong>, ingrésalo: mejora la precisión del BMR. Mantén
+                tu peso actualizado, porque casi todos los cálculos parten de él.
+              </li>
+              <li>
+                Elige un <strong>objetivo</strong> realista: define el déficit o superávit y cuántas
+                calorías de tu entrenamiento se suman cada día.
+              </li>
+            </ul>
           </>
         ),
       },
@@ -64,7 +127,7 @@ const SECTIONS: { title: string; items: Faq[] }[] = [
         a: (
           <p>
             Partimos de 35 ml de agua por kilo de peso. Sumamos 500 ml por cada hora de ejercicio diario
-            (en promedio semanal), 500 ml si vives en clima caluroso, 300 ml durante el embarazo y
+            (promedio semanal según los días y minutos de entrenamiento de tu perfil), 500 ml si vives en clima caluroso, 300 ml durante el embarazo y
             700 ml en la lactancia. El resultado se redondea a múltiplos de 50 ml. Incluye toda el agua
             que bebes; el agua de los alimentos es un extra.
           </p>
@@ -77,7 +140,7 @@ const SECTIONS: { title: string; items: Faq[] }[] = [
             Las fórmulas son estimaciones. Si activas el ajuste dinámico y registras tu peso y tus
             comidas (con al menos 4 pesos repartidos en 2 semanas o más dentro de los últimos 28 días, y
             comidas cargadas la mayoría de esos días), la app compara cuánto comiste con cuánto cambió tu peso y corrige tu mantenimiento según tu
-            gasto real. El ajuste nunca supera ±25 % respecto a la fórmula.
+            gasto real (sin contar el ejercicio, que se suma aparte). El ajuste nunca supera ±25 % respecto a la fórmula.
           </p>
         ),
       },
