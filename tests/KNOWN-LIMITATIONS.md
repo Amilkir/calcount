@@ -1,0 +1,68 @@
+# Limitaciones conocidas y hallazgos
+
+Registro vivo de comportamientos que los tests encontraron o documentan y que **no son un error
+corregido**. Cada entrada indica dónde está la prueba que la fija.
+
+- **LIM-xx** — limitación confirmada por un test de caracterización (documenta el comportamiento de hoy).
+  Si el comportamiento cambia, ese test falla a propósito y hay que actualizarlo junto con esta entrada.
+- **HIP-xx** — hallazgo por **verificar**: sale de leer el código o de una medición aislada, todavía
+  no se reprodujo contra la API real. Se resuelve con un test de la capa API.
+
+## Limitaciones confirmadas
+
+### LIM-01 · Un día con registro parcial cuenta como día completo (ajuste adaptativo)
+`estimateObservedTdee` promedia la ingesta de los días con calorías > 0. Si un día solo se registró
+el desayuno (300 kcal), entra al promedio como si fuera la ingesta del día y sesga el gasto estimado
+hacia abajo (ejemplo del test: 1887 kcal en lugar de 2000). El tope de ±25 % de `calories.ts` lo
+acota, pero no lo corrige.
+**Estado:** aceptado por ahora; la solución de negocio está por definir.
+**Prueba:** `tests/unit/lib/adaptive.test.ts` → "LIM-01".
+
+### LIM-02 · Bordes del formato de etiqueta en la descripción libre
+- Una descripción vacía con etiqueta no vuelve idéntica de `format` a `parse` (la etiqueta queda dentro
+  del texto). No es alcanzable desde la UI: el botón «Agregar» se deshabilita sin descripción.
+- Espacios *después* de la etiqueta hacen que no se reconozca. Los datos que crea la app no los tienen.
+
+**Estado:** sin impacto desde la UI; documentado.
+**Prueba:** `tests/unit/lib/macros.test.ts` → "LIM-02".
+
+### LIM-03 · Años 0–99 se interpretan como 1900–1999; el año no se rellena con ceros
+`addDays("0001-01-01", 0)` devuelve `"1901-01-01"` (rareza del constructor `Date`), y para el año 100
+devuelve `"100-01-01"`. Es alcanzable escribiendo el año `0001` en el campo «Desde» de las estadísticas,
+que no tiene `min`. Efecto práctico: el rango resultante supera los 366 días y la API responde 400.
+**Estado:** impacto bajo; documentado.
+**Prueba:** `tests/unit/lib/date.test.ts` → "LIM-03".
+
+### LIM-04 · `date.ts` no valida el formato; confía en que la API lo haga
+`addDays("2026-13-45", 0)` devuelve `"2027-02-14"` y `addDays("hola", 1)` devuelve `"NaN-NaN-NaN"`.
+Esto solo es seguro si **todas** las entradas se validan antes. Ver HIP-01 y HIP-02: hoy no todas lo hacen.
+**Prueba:** `tests/unit/lib/date.test.ts` → "LIM-04".
+
+## Hallazgos por verificar en la capa API
+
+### HIP-01 · Rutas de registros aceptan cualquier texto como fecha
+`GET/POST /api/entries` y `GET /api/entries/summary` solo comprueban que la fecha sea un texto no vacío
+(`isNonEmptyString`). Al crear un registro con `date: "hola"`, `snapshotDay` lo considera "reciente"
+(`"hola" >= "2026-12-14"` es verdadero al comparar texto) y crearía un registro `DailyLog` con esa fecha.
+La interfaz no permite enviarlo; una llamada directa a la API, sí.
+**Cómo verificar:** test de API que envíe `date: "hola"` y revise la respuesta y la base local.
+
+### HIP-02 · Rutas con regex aceptan fechas imposibles o futuras
+`weights`, `daily-logs` y `stats` validan con `/^\d{4}-\d{2}-\d{2}$/`, que solo comprueba la **forma**:
+`2026-13-45` y `9999-99-99` pasan. Además, el servidor no rechaza fechas futuras (`2099-01-01`);
+solo la interfaz lo impide con `max=hoy`.
+**Cómo verificar:** test de API sobre `POST /api/profiles/:id/weights`.
+
+### HIP-03 · El rango de estadísticas se construye completo antes de comprobar el límite de 366 días
+En `stats/route.ts`, `dateRange(start, end).length > MAX_RANGE_DAYS` genera todos los días antes de
+rechazar. Como `dateRange` compara fechas como texto, `"10000-01-01" < "9999-12-31"` y el ciclo no se
+detiene en el año 9999. Medición aislada en Node (misma lógica): `2000-01-01 → 9999-12-31` genera
+35.8 millones de elementos en ~23 s. Requiere sesión iniciada.
+**Cómo verificar:** test de API local con un rango enorme y medir tiempo de respuesta. **No** probar contra producción.
+
+### HIP-04 · "Hoy" en el servidor puede diferir del día local del usuario
+Regla confirmada: "hoy" es el día en la zona **local del usuario**. `toDateKey(new Date())` se ejecuta
+también en el servidor (`targets.ts`: ventana adaptativa y `isSnapshotDate`), y allí la zona es UTC en
+Cloudflare Workers. Entre las 19:00 y la medianoche (hora de Nueva York, por ejemplo) el servidor ya
+está en "mañana". `isSnapshotDate` lo mitiga con un día de margen; la ventana adaptativa no.
+**Cómo verificar:** test de API/integración con el reloj simulado en distintas zonas.
