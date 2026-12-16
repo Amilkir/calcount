@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAdaptiveEstimate } from "@/lib/targets";
-import { isFiniteNumber, isNonEmptyString } from "@/lib/validate";
+import { isAllowedLogDate, isCalendarDateKey, isFiniteNumber } from "@/lib/validate";
 import { authorizeProfile } from "@/lib/session";
 import { recordProfileChange } from "@/lib/profile-history";
 
 type Context = { params: Promise<{ id: string }> };
-
-const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 
 // El peso del perfil siempre refleja el último registro, para que las metas se mantengan al día.
 async function syncProfileWeight(profileId: string) {
@@ -48,9 +46,10 @@ export async function POST(request: NextRequest, context: Context) {
   const body = await request.json().catch(() => null);
   const { date, weightKg } = body ?? {};
 
+  // Sin días futuros: el peso del perfil se toma del registro con la fecha más reciente, y un
+  // peso con fecha futura se volvería "el actual" y movería las calorías.
   if (
-    !isNonEmptyString(date) ||
-    !DATE_KEY.test(date) ||
+    !isAllowedLogDate(date) ||
     !isFiniteNumber(weightKg) ||
     weightKg < 20 ||
     weightKg > 400
@@ -73,8 +72,10 @@ export async function DELETE(request: NextRequest, context: Context) {
   const auth = await authorizeProfile(id);
   if (!auth.ok) return auth.response;
 
+  // Al borrar solo se exige una fecha real (no el piso ni el tope): un registro antiguo o mal
+  // guardado debe poder eliminarse.
   const date = request.nextUrl.searchParams.get("date");
-  if (!isNonEmptyString(date) || !DATE_KEY.test(date)) {
+  if (!isCalendarDateKey(date)) {
     return NextResponse.json({ error: "Fecha inválida." }, { status: 400 });
   }
 

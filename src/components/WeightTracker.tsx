@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { formatDateDisplay, toDateKey } from "@/lib/date";
+import { MIN_DATE_KEY } from "@/lib/validate";
 import DecimalInput from "./DecimalInput";
 
 interface WeightLogRow {
@@ -75,6 +76,7 @@ export default function WeightTracker({ profileId }: { profileId: string }) {
           <input
             type="date"
             value={date}
+            min={MIN_DATE_KEY}
             max={toDateKey(new Date())}
             onChange={(e) => setDate(e.target.value)}
             className="rounded-lg border border-neutral-300 px-3 py-2 text-sm"

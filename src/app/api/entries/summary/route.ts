@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { isNonEmptyString } from "@/lib/validate";
+import { isCalendarDateKey, isNonEmptyString } from "@/lib/validate";
 import { authorizeProfile } from "@/lib/session";
 
 export async function GET(request: NextRequest) {
@@ -8,9 +8,9 @@ export async function GET(request: NextRequest) {
   const startDate = request.nextUrl.searchParams.get("startDate");
   const endDate = request.nextUrl.searchParams.get("endDate");
 
-  if (!isNonEmptyString(profileId) || !isNonEmptyString(startDate) || !isNonEmptyString(endDate)) {
+  if (!isNonEmptyString(profileId) || !isCalendarDateKey(startDate) || !isCalendarDateKey(endDate)) {
     return NextResponse.json(
-      { error: "Se requieren los parámetros profileId, startDate y endDate." },
+      { error: "Se requieren los parámetros profileId, startDate y endDate (fechas YYYY-MM-DD válidas)." },
       { status: 400 }
     );
   }
