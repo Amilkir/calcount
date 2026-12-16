@@ -160,7 +160,7 @@ export default function StatsView({ profileId, profileName }: { profileId: strin
           ) : (
             <>
               <CaloriesChart days={data.days} profileId={profileId} />
-              <div className="grid gap-6 lg:grid-cols-2">
+              <div className="grid items-start gap-6 lg:grid-cols-2">
                 <MacroAccuracyChart days={data.days} />
                 <ExcessChart days={data.days} />
               </div>

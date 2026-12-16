@@ -100,12 +100,15 @@ export default function Dashboard({
   foods,
   meals,
   targets,
+  initialDailyLogs,
   date,
 }: {
   profile: Profile;
   foods: Food[];
   meals: MealTemplateWithItems[];
   targets: CalorieTargets;
+  /** Registros diarios cargados en el servidor, para no mostrar la meta sin deportes al refrescar. */
+  initialDailyLogs: Record<string, DailyLogData>;
   /** Día a editar (desde Estadísticas). Sin fecha, es el día de hoy. */
   date?: string;
 }) {
@@ -115,7 +118,7 @@ export default function Dashboard({
   const isToday = dateKey === todayKey;
   const [entries, setEntries] = useState<FoodEntryWithFood[] | null>(null);
   const [activeSlot, setActiveSlot] = useState<MealSlot | null>(null);
-  const [dailyLogs, setDailyLogs] = useState<Record<string, DailyLogData>>({});
+  const [dailyLogs, setDailyLogs] = useState<Record<string, DailyLogData>>(initialDailyLogs);
   // Último guardado por día: las respuestas de guardados anteriores se ignoran.
   const saveSeq = useRef<Record<string, number>>({});
 
@@ -305,6 +308,48 @@ export default function Dashboard({
     };
   }, [entries, goalCalories, dayTargets.macros]);
 
+  // Tarjetas del día en orden de lectura; se reparten alternadas en dos columnas independientes.
+  const dashboardCards: { key: string; node: React.ReactNode }[] = [
+    {
+      key: "hydration",
+      node: (
+        <HydrationCard
+          waterMl={dayLog?.waterMl ?? 0}
+          goalMl={plan.waterGoalMl}
+          onChange={(waterMl) => saveDailyLog(dateKey, { waterMl })}
+        />
+      ),
+    },
+    ...(plan.supplements.length > 0
+      ? [
+          {
+            key: "supplements",
+            node: (
+              <SupplementsCard
+                supplements={plan.supplements}
+                taken={dayLog?.supplementsTaken ?? []}
+                onToggle={toggleSupplement}
+              />
+            ),
+          },
+        ]
+      : []),
+    ...MEAL_SLOT_ORDER.map((slot) => ({
+      key: slot,
+      node: loading ? (
+        <MealSlotSectionSkeleton label={MEAL_SLOT_LABELS[slot]} />
+      ) : (
+        <MealSlotSection
+          label={MEAL_SLOT_LABELS[slot]}
+          entries={(entries ?? []).filter((e) => e.mealSlot === slot)}
+          onAdd={() => setActiveSlot(slot)}
+          onDelete={handleDeleteEntry}
+          onUpdate={handleUpdateEntry}
+        />
+      ),
+    })),
+  ];
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-start justify-between gap-3">
@@ -354,36 +399,20 @@ export default function Dashboard({
         />
       )}
 
-      <div className={`grid gap-4 ${plan.supplements.length > 0 ? "sm:grid-cols-2" : ""}`}>
-        <HydrationCard
-          waterMl={dayLog?.waterMl ?? 0}
-          goalMl={plan.waterGoalMl}
-          onChange={(waterMl) => saveDailyLog(dateKey, { waterMl })}
-        />
-        {plan.supplements.length > 0 && (
-          <SupplementsCard
-            supplements={plan.supplements}
-            taken={dayLog?.supplementsTaken ?? []}
-            onToggle={toggleSupplement}
-          />
-        )}
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {loading
-          ? MEAL_SLOT_ORDER.map((slot) => (
-              <MealSlotSectionSkeleton key={slot} label={MEAL_SLOT_LABELS[slot]} />
-            ))
-          : MEAL_SLOT_ORDER.map((slot) => (
-              <MealSlotSection
-                key={slot}
-                label={MEAL_SLOT_LABELS[slot]}
-                entries={(entries ?? []).filter((e) => e.mealSlot === slot)}
-                onAdd={() => setActiveSlot(slot)}
-                onDelete={handleDeleteEntry}
-                onUpdate={handleUpdateEntry}
-              />
-            ))}
+      {/* Dos columnas independientes: cada tarjeta ocupa solo su altura y la siguiente arranca justo
+          debajo, sin huecos. En móvil los envoltorios son `contents` y `order` conserva el orden. */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+        {[0, 1].map((col) => (
+          <div key={col} className="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col sm:gap-4">
+            {dashboardCards.map((card, i) =>
+              i % 2 === col ? (
+                <div key={card.key} style={{ order: i }} className="min-w-0">
+                  {card.node}
+                </div>
+              ) : null
+            )}
+          </div>
+        ))}
       </div>
 
       {isToday && <WeightTracker profileId={profile.id} />}

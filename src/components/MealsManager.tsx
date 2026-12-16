@@ -391,7 +391,7 @@ export default function MealsManager({
           2 fajitas y 50 g de palta.
         </p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid items-start gap-4 sm:grid-cols-2">
           {meals.map((meal) => (
             <div
               key={meal.id}

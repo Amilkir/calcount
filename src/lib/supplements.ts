@@ -138,6 +138,16 @@ export function decodeDoseIds(json: string | null | undefined): string[] {
   }
 }
 
+/** Agrupa las dosis por suplemento, en orden: [{ label: "Creatina", doses: ["creatine", "creatine#2"] }]. */
+export function groupDoses(allDoses: string[]): { base: string; label: string; doses: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const dose of allDoses) {
+    const { base } = splitDose(dose);
+    groups.set(base, [...(groups.get(base) ?? []), dose]);
+  }
+  return [...groups].map(([base, doses]) => ({ base, label: supplementLabel(base), doses }));
+}
+
 /** "Creatina" o "Creatina (2/3)" cuando el suplemento se toma varias veces al día. */
 export function doseLabel(dose: string, allDoses: string[]): string {
   const { base, n } = splitDose(dose);
