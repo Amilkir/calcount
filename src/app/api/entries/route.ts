@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { MealSlot } from "@/generated/prisma/enums";
-import { isEnumValue, isFiniteNumber, isNonEmptyString, parseMacros } from "@/lib/validate";
+import {
+  isAllowedLogDate,
+  isCalendarDateKey,
+  isEnumValue,
+  isFiniteNumber,
+  isNonEmptyString,
+  parseMacros,
+} from "@/lib/validate";
 import { authorizeProfile } from "@/lib/session";
 import { snapshotDay } from "@/lib/targets";
 import {
@@ -17,9 +24,9 @@ export async function GET(request: NextRequest) {
   const profileId = request.nextUrl.searchParams.get("profileId");
   const date = request.nextUrl.searchParams.get("date");
 
-  if (!isNonEmptyString(profileId) || !isNonEmptyString(date)) {
+  if (!isNonEmptyString(profileId) || !isCalendarDateKey(date)) {
     return NextResponse.json(
-      { error: "Se requieren los parámetros profileId y date." },
+      { error: "Se requieren los parámetros profileId y una fecha válida (date, YYYY-MM-DD)." },
       { status: 400 }
     );
   }
@@ -37,16 +44,20 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const body = await request.json();
+  // Un JSON mal formado debe dar 400, no un error 500 del servidor.
+  const body = await request.json().catch(() => null);
   const { profileId, mealSlot, date, freeDescription } = body ?? {};
 
-  if (
-    !isNonEmptyString(profileId) ||
-    !isEnumValue(MealSlot, mealSlot) ||
-    !isNonEmptyString(date)
-  ) {
+  if (!isNonEmptyString(profileId) || !isEnumValue(MealSlot, mealSlot)) {
     return NextResponse.json(
       { error: "Datos de registro inválidos o incompletos." },
+      { status: 400 }
+    );
+  }
+  // Se valida antes de tocar la base de datos (snapshotDay guarda un registro por esta fecha).
+  if (!isAllowedLogDate(date)) {
+    return NextResponse.json(
+      { error: "Fecha inválida: debe ser un día real, desde 2020-01-01 y sin días futuros." },
       { status: 400 }
     );
   }

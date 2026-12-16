@@ -4,6 +4,7 @@ import { getTargetsForProfile } from "@/lib/targets";
 import { requireUserPage } from "@/lib/session";
 import { MEAL_TEMPLATE_INCLUDE } from "@/lib/meals";
 import { addDays, toDateKey } from "@/lib/date";
+import { isAllowedLogDate } from "@/lib/validate";
 import { dailyLogToData } from "@/lib/daily-log-data";
 import Dashboard from "@/components/Dashboard";
 
@@ -15,9 +16,10 @@ export default async function ProfileDashboardPage({
   searchParams: Promise<{ date?: string | string[] }>;
 }) {
   const { id } = await params;
-  // ?date=YYYY-MM-DD abre un día pasado para editarlo (desde Estadísticas).
+  // ?date=YYYY-MM-DD abre un día pasado para editarlo (desde Estadísticas). Debe ser un día real,
+  // sin días futuros: si no, se ignora y se abre hoy (no se puede registrar en el futuro).
   const rawDate = (await searchParams).date;
-  const date = typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
+  const date = isAllowedLogDate(rawDate) ? rawDate : undefined;
   const user = await requireUserPage();
   const profile = await prisma.profile.findFirst({ where: { id, userId: user.id } });
   if (!profile) notFound();

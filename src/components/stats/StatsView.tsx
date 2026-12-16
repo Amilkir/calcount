@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { addDays, toDateKey } from "@/lib/date";
+import { MIN_DATE_KEY } from "@/lib/validate";
 import { MAX_RANGE_DAYS, type StatsResponse } from "@/lib/stats-types";
 import { fmt, signed, summary } from "@/lib/stats-calc";
 import CaloriesChart from "./CaloriesChart";
@@ -94,6 +95,7 @@ export default function StatsView({ profileId, profileName }: { profileId: strin
             <input
               type="date"
               value={customStart}
+              min={MIN_DATE_KEY}
               max={customEnd || todayKey}
               onChange={(e) => setCustomStart(e.target.value)}
               aria-label="Desde"
@@ -103,7 +105,7 @@ export default function StatsView({ profileId, profileName }: { profileId: strin
             <input
               type="date"
               value={customEnd}
-              min={customStart}
+              min={customStart || MIN_DATE_KEY}
               max={todayKey}
               onChange={(e) => setCustomEnd(e.target.value)}
               aria-label="Hasta"

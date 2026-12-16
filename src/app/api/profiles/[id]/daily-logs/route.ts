@@ -5,11 +5,10 @@ import { dailyLogToData as toData } from "@/lib/daily-log-data";
 import { dayLogSnapshot, isSnapshotDate } from "@/lib/targets";
 import { parseDoseIds } from "@/lib/supplements";
 import { activityCreditKcal, parseSportsDoneInput } from "@/lib/sports";
-import { isFiniteNumber, isNonEmptyString } from "@/lib/validate";
+import { isAllowedLogDate, isCalendarDateKey, isFiniteNumber } from "@/lib/validate";
 
 type Context = { params: Promise<{ id: string }> };
 
-const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_WATER_ML = 20000;
 
 export async function GET(request: NextRequest, context: Context) {
@@ -19,12 +18,7 @@ export async function GET(request: NextRequest, context: Context) {
 
   const startDate = request.nextUrl.searchParams.get("startDate");
   const endDate = request.nextUrl.searchParams.get("endDate");
-  if (
-    !isNonEmptyString(startDate) ||
-    !isNonEmptyString(endDate) ||
-    !DATE_KEY.test(startDate) ||
-    !DATE_KEY.test(endDate)
-  ) {
+  if (!isCalendarDateKey(startDate) || !isCalendarDateKey(endDate)) {
     return NextResponse.json(
       { error: "Se requieren los parámetros startDate y endDate." },
       { status: 400 }
@@ -49,7 +43,7 @@ export async function PUT(request: NextRequest, context: Context) {
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const date = body?.date;
-  if (!isNonEmptyString(date) || !DATE_KEY.test(date)) {
+  if (!isAllowedLogDate(date)) {
     return NextResponse.json({ error: "Fecha inválida." }, { status: 400 });
   }
 
