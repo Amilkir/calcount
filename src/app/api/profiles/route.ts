@@ -39,8 +39,7 @@ export async function POST(request: NextRequest) {
   }
 
   const profile = await prisma.profile.create({
-    // El tipo de cuerpo ya no se usa; la columna sigue en la base y exige un valor.
-    data: { ...parsed.data, bodyType: "MESOMORPH", userId: auth.user.id } as Parameters<
+    data: { ...parsed.data, userId: auth.user.id } as Parameters<
       typeof prisma.profile.create
     >[0]["data"],
   });
