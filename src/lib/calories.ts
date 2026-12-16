@@ -164,16 +164,23 @@ export function estimateBodyFatNavy(input: {
   const { sex, heightCm, neckCm, waistCm, hipCm } = input;
   if (!neckCm || !waistCm || !heightCm) return null;
 
+  // Los coeficientes de la fórmula Navy (86.01 / 70.041 / 36.76 y 163.205 / 97.684 / 78.387)
+  // son para medidas en PULGADAS; la app trabaja en centímetros, así que se convierten aquí.
+  const CM_PER_INCH = 2.54;
+  const height = heightCm / CM_PER_INCH;
+
   let pct: number;
   if (sex === "MALE") {
     if (waistCm <= neckCm) return null;
     pct =
-      86.01 * Math.log10(waistCm - neckCm) - 70.041 * Math.log10(heightCm) + 36.76;
+      86.01 * Math.log10((waistCm - neckCm) / CM_PER_INCH) -
+      70.041 * Math.log10(height) +
+      36.76;
   } else {
     if (!hipCm || waistCm + hipCm <= neckCm) return null;
     pct =
-      163.205 * Math.log10(waistCm + hipCm - neckCm) -
-      97.684 * Math.log10(heightCm) -
+      163.205 * Math.log10((waistCm + hipCm - neckCm) / CM_PER_INCH) -
+      97.684 * Math.log10(height) -
       78.387;
   }
   if (!Number.isFinite(pct)) return null;
