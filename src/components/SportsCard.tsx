@@ -53,7 +53,7 @@ function MinutesInput({
           }
         }}
         aria-label={`Minutos de ${activityLabel(sport)}`}
-        className="w-16 rounded-lg border border-neutral-300 px-2 py-1 text-sm text-neutral-800"
+        className="w-14 rounded-lg border border-neutral-300 px-1.5 py-1 text-sm text-neutral-800"
       />
       min
     </label>
@@ -111,26 +111,28 @@ export default function SportsCard({
           return (
             <li
               key={sport}
-              className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 hover:bg-neutral-50"
+              className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg px-2 hover:bg-neutral-50"
             >
-              <label className="flex flex-1 cursor-pointer items-center gap-3">
+              <label
+                className="flex min-w-max flex-1 cursor-pointer items-center gap-2"
+              >
                 <input
                   type="checkbox"
                   checked={checked}
                   onChange={(e) => toggle(sport, planned, e.target.checked)}
-                  className="h-5 w-5 accent-lagoon-600"
+                  className="h-4 w-4 accent-lagoon-600"
                 />
                 <SportIcon sport={sport} size={16} />
                 <span className="text-sm text-neutral-800">{activityLabel(sport)}</span>
               </label>
               {checked ? (
-                <span className="flex items-center gap-2">
+                <span className="ml-auto flex items-center gap-1.5">
                   <MinutesInput
                     sport={sport}
                     minutes={entry.minutes}
                     onCommit={(m) => setMinutes(sport, m)}
                   />
-                  <span className="w-16 text-right text-xs font-semibold text-lagoon-700 tabular-nums">
+                  <span className="text-right text-xs font-semibold text-lagoon-700 tabular-nums whitespace-nowrap">
                     +{Math.round(entry.kcal)} kcal
                   </span>
                 </span>

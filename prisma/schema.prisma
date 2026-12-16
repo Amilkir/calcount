@@ -16,11 +16,6 @@ enum Sex {
   FEMALE
 }
 
-enum BodyType {
-  ECTOMORPH
-  MESOMORPH
-  ENDOMORPH
-}
 
 enum ActivityLevel {
   SEDENTARY
@@ -189,7 +184,6 @@ model Profile {
   age           Int
   heightCm      Float
   weightKg      Float
-  bodyType      BodyType
   activityLevel ActivityLevel
   goal          Goal
   createdAt     DateTime      @default(now())
@@ -206,7 +200,6 @@ model Profile {
 
   // Fórmula de metabolismo basal
   bmrFormula            BmrFormula @default(AUTO)
-  useBodyTypeAdjustment Boolean    @default(true)
 
   // Objetivo
   adjustmentPct  Float?

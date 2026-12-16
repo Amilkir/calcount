@@ -3,6 +3,8 @@ import { prisma } from "@/lib/db";
 import { getTargetsForProfile } from "@/lib/targets";
 import { requireUserPage } from "@/lib/session";
 import { MEAL_TEMPLATE_INCLUDE } from "@/lib/meals";
+import { addDays, toDateKey } from "@/lib/date";
+import { dailyLogToData } from "@/lib/daily-log-data";
 import Dashboard from "@/components/Dashboard";
 
 export default async function ProfileDashboardPage({
@@ -20,7 +22,10 @@ export default async function ProfileDashboardPage({
   const profile = await prisma.profile.findFirst({ where: { id, userId: user.id } });
   if (!profile) notFound();
 
-  const [foods, meals, targets] = await Promise.all([
+  // Registros diarios ya desde el servidor (ventana ±1 día por si la zona horaria del navegador
+  // difiere de la del servidor), para que la meta con deportes salga bien en el primer render.
+  const anchor = date ?? toDateKey(new Date());
+  const [foods, meals, targets, logs] = await Promise.all([
     prisma.food.findMany({
       where: { OR: [{ userId: null }, { userId: user.id }] },
       orderBy: [{ category: "asc" }, { name: "asc" }],
@@ -31,7 +36,13 @@ export default async function ProfileDashboardPage({
       orderBy: { name: "asc" },
     }),
     getTargetsForProfile(profile),
+    prisma.dailyLog.findMany({
+      where: { profileId: profile.id, date: { gte: addDays(anchor, -1), lte: addDays(anchor, 1) } },
+    }),
   ]);
+  const initialDailyLogs = Object.fromEntries(
+    logs.map((log) => [log.date, dailyLogToData(log)])
+  );
 
   return <Dashboard
       key={date ?? "today"}
@@ -39,6 +50,7 @@ export default async function ProfileDashboardPage({
       foods={foods}
       meals={meals}
       targets={targets}
+      initialDailyLogs={initialDailyLogs}
       date={date}
     />;
 }

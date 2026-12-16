@@ -1,32 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { DailyLog } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { authorizeProfile } from "@/lib/session";
-import type { DailyLogData } from "@/lib/daily-log";
+import { dailyLogToData as toData } from "@/lib/daily-log-data";
 import { dayLogSnapshot, isSnapshotDate } from "@/lib/targets";
-import { decodeDoseIds, parseDoseIds } from "@/lib/supplements";
-import { activityCreditKcal, decodeSportsDone, parseSportsDoneInput } from "@/lib/sports";
+import { parseDoseIds } from "@/lib/supplements";
+import { activityCreditKcal, parseSportsDoneInput } from "@/lib/sports";
 import { isFiniteNumber, isNonEmptyString } from "@/lib/validate";
 
 type Context = { params: Promise<{ id: string }> };
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_WATER_ML = 20000;
-
-function toData(log: DailyLog): DailyLogData {
-  return {
-    date: log.date,
-    waterMl: log.waterMl,
-    waterGoalMl: log.waterGoalMl,
-    supplementsPlanned: decodeDoseIds(log.supplementsPlanned),
-    supplementsTaken: decodeDoseIds(log.supplementsTaken),
-    sportsDone: decodeSportsDone(log.sportsDone),
-    goalCalories: log.goalCalories,
-    proteinG: log.proteinG,
-    carbsG: log.carbsG,
-    fatG: log.fatG,
-  };
-}
 
 export async function GET(request: NextRequest, context: Context) {
   const { id } = await context.params;

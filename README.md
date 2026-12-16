@@ -1,7 +1,7 @@
 # Calcount
 
 App local para llevar el registro diario de calorías: perfiles con sexo, edad,
-altura, peso y tipo de cuerpo; una base de datos de alimentos editable; y un
+altura y peso; una base de datos de alimentos editable; y un
 contador de calorías restantes por día repartido en 5 ingestas (desayuno,
 almuerzo, cena, merienda, adicional).
 
@@ -24,7 +24,6 @@ Abre [http://localhost:3000](http://localhost:3000).
 
 - BMR con la fórmula de Mifflin-St Jeor.
 - TDEE = BMR × multiplicador de nivel de actividad.
-- Ajuste por tipo de cuerpo: ectomorfo ×1.05, mesomorfo ×1.0, endomorfo ×0.95.
 - Meta de déficit = mantenimiento × 0.8 (20% de déficit).
 
 Ver [src/lib/calories.ts](src/lib/calories.ts).
