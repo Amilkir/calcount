@@ -35,29 +35,36 @@ que no tiene `min`. Efecto práctico: el rango resultante supera los 366 días y
 
 ### LIM-04 · `date.ts` no valida el formato; confía en que la API lo haga
 `addDays("2026-13-45", 0)` devuelve `"2027-02-14"` y `addDays("hola", 1)` devuelve `"NaN-NaN-NaN"`.
-Esto solo es seguro si **todas** las entradas se validan antes. Ver HIP-01 y HIP-02: hoy no todas lo hacen.
+Esto solo es seguro si **todas** las entradas se validan antes. Ver HIP-01 y HIP-02: al momento de escribir esto no todas lo hacían; la rama `fix/date-validation` agrega esa validación en la API (hay que verificarla en la capa API).
 **Prueba:** `tests/unit/lib/date.test.ts` → "LIM-04".
 
 ## Hallazgos por verificar en la capa API
+
+> **Estado general:** HIP-01, HIP-02 y HIP-03 ya tienen un arreglo en la rama `fix/date-validation`
+> (`isCalendarDateKey` / `isAllowedLogDate` / `daysInclusive`, con tests unitarios). El cableado en las rutas
+> solo está verificado por typecheck y revisión: **sigue pendiente confirmarlo con tests de API** (local, nunca producción).
 
 ### HIP-01 · Rutas de registros aceptan cualquier texto como fecha
 `GET/POST /api/entries` y `GET /api/entries/summary` solo comprueban que la fecha sea un texto no vacío
 (`isNonEmptyString`). Al crear un registro con `date: "hola"`, `snapshotDay` lo considera "reciente"
 (`"hola" >= "2026-12-14"` es verdadero al comparar texto) y crearía un registro `DailyLog` con esa fecha.
 La interfaz no permite enviarlo; una llamada directa a la API, sí.
+**Estado:** arreglo en `fix/date-validation` (400 ante fechas que no son un día real).
 **Cómo verificar:** test de API que envíe `date: "hola"` y revise la respuesta y la base local.
 
 ### HIP-02 · Rutas con regex aceptan fechas imposibles o futuras
 `weights`, `daily-logs` y `stats` validan con `/^\d{4}-\d{2}-\d{2}$/`, que solo comprueba la **forma**:
 `2026-13-45` y `9999-99-99` pasan. Además, el servidor no rechaza fechas futuras (`2099-01-01`);
 solo la interfaz lo impide con `max=hoy`.
-**Cómo verificar:** test de API sobre `POST /api/profiles/:id/weights`.
+**Estado:** arreglo en `fix/date-validation` (día real, desde 2020-01-01, hasta hoy UTC + 1 día de margen).
+**Cómo verificar:** test de API sobre `POST /api/profiles/:id/weights`; incluir que un peso futuro ya no cambia el peso del perfil.
 
 ### HIP-03 · El rango de estadísticas se construye completo antes de comprobar el límite de 366 días
 En `stats/route.ts`, `dateRange(start, end).length > MAX_RANGE_DAYS` genera todos los días antes de
 rechazar. Como `dateRange` compara fechas como texto, `"10000-01-01" < "9999-12-31"` y el ciclo no se
 detiene en el año 9999. Medición aislada en Node (misma lógica): `2000-01-01 → 9999-12-31` genera
 35.8 millones de elementos en ~23 s. Requiere sesión iniciada.
+**Estado:** arreglo en `fix/date-validation` (el tamaño se calcula por resta, sin construir la lista).
 **Cómo verificar:** test de API local con un rango enorme y medir tiempo de respuesta. **No** probar contra producción.
 
 ### HIP-04 · "Hoy" en el servidor puede diferir del día local del usuario
@@ -65,4 +72,5 @@ Regla confirmada: "hoy" es el día en la zona **local del usuario**. `toDateKey(
 también en el servidor (`targets.ts`: ventana adaptativa y `isSnapshotDate`), y allí la zona es UTC en
 Cloudflare Workers. Entre las 19:00 y la medianoche (hora de Nueva York, por ejemplo) el servidor ya
 está en "mañana". `isSnapshotDate` lo mitiga con un día de margen; la ventana adaptativa no.
+**Estado:** prioridad baja: `page.tsx` usa una ventana de ±1 día y el Dashboard usa la fecha del navegador.
 **Cómo verificar:** test de API/integración con el reloj simulado en distintas zonas.
