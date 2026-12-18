@@ -1,10 +1,8 @@
 /**
- * Fecha "YYYY-MM-DD" en UTC, desplazada `offsetDays` respecto a hoy (UTC).
- * El servidor valida con el día UTC, así que el test calcula igual.
+ * Fecha "YYYY-MM-DD" en UTC desplazada `offsetDays` respecto a hoy. El servidor valida con el día UTC.
  *
- * LIMITACIÓN CONOCIDA: si la fecha se calcula justo antes de las 00:00 UTC y la petición llega
- * justo después, el servidor ya está en el día siguiente y los bordes "hoy + 1 / hoy + 2" se
- * corren un día. Es una ventana de segundos; se calcula siempre inmediatamente antes de enviar.
+ * Limitación: si se calcula justo antes de las 00:00 UTC y la petición llega después, los bordes
+ * "hoy + 1" y "hoy + 2" se corren un día (ventana de segundos).
  */
 export function utcDateKey(offsetDays = 0): string {
   const now = new Date();
