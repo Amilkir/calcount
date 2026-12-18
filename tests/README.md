@@ -4,7 +4,7 @@ Pirámide de pruebas del proyecto. Existen las capas **unit** y **API**; E2E y C
 
 ```
         /\        E2E (Playwright)      → pendiente: pocos, flujos críticos
-       /  \       API (Vitest + fetch)  → HECHO (parcial): autorización, fechas, rangos
+       /  \       API (Vitest + fetch)  → HECHO: todas las rutas (contenido, validación, autorización)
       /____\      Unit (Vitest)         → HECHO: lógica pura de src/lib
 ```
 
@@ -17,7 +17,7 @@ las de arriba son lentas y frágiles pero prueban el sistema integrado. Se invie
 npm test               # unit: una pasada
 npm run test:watch     # unit: re-ejecuta al guardar
 npm run test:coverage  # unit: cobertura de src/lib
-npm run test:api       # API: levanta su propio servidor y base de datos (~40 s)
+npm run test:api       # API: levanta su propio servidor y base de datos (~2 min)
 ```
 
 Requisito: `npx prisma generate` al menos una vez (`sports.ts` importa `WorkoutType` del cliente generado,
@@ -58,19 +58,26 @@ producción ni la base de desarrollo.
 - Puerto 3100 (el de desarrollo es el 3000).
 
 **Arranque global (`tests/api/global-setup.ts`):** borra la base de pruebas → aplica las migraciones →
-levanta `next dev` → crea y verifica tres usuarios → inicia sesión UNA vez por usuario → al terminar apaga el servidor.
+siembra el catálogo (`prisma/seed.sql`) → levanta `next dev` (TZ=UTC) → crea y verifica seis usuarios → inicia sesión UNA vez por usuario → al terminar apaga el servidor.
 
 | Usuario | Para qué |
 |---|---|
 | A | "la víctima": dueño de los datos que otros intentan leer o modificar |
 | B | "el intruso": prueba que no puede acceder a datos de A ni de C |
-| C | "desechable": solo para pruebas destructivas o que mueven datos (borrar perfil, pesos, comidas) |
+| C | perfiles, pesos y registros por fecha (pruebas destructivas) |
+| D | alimentos y comidas guardadas; copia de metas del registro diario |
+| E | registros de comida, registro diario y contenido de estadísticas |
+| F | creación y validación de perfiles |
+
+Cada dominio tiene su usuario para que ningún archivo dependa de los datos de otro.
 
 **Decisiones que conviene conocer:**
 - **Verificación de correo:** la app exige correo verificado para iniciar sesión. El arranque global marca
   `emailVerified = 1` directamente en la base de PRUEBAS tras el signup real. El flujo del correo se probará en E2E.
-- **Un solo login por usuario:** better-auth limita el login (429). Los tests usan `clientFor("A" | "B" | "C")`,
+- **Un solo login por usuario:** better-auth limita el login (429). Los tests usan `clientFor("A" … "F")`,
   que reutiliza la cookie creada en el arranque, en lugar de iniciar sesión otra vez.
+- **Rate limit por IP:** los flujos de autenticación (`auth.flows.test.ts`) mandan una `cf-connecting-ip` propia por cliente (`anonymousWithOwnIp`), la única cabecera de IP que la app considera confiable; así cada test tiene su contador de intentos.
+- **El servidor corre en UTC** y el catálogo global de alimentos viene sembrado, igual que en producción.
 - **Los archivos corren uno tras otro** (`fileParallelism: false`): comparten base y límite de peticiones.
 - **Independencia entre tests:** cada test crea o limpia lo que necesita (`ensureProfile`, `afterEach`). Ninguno
   supone el estado que dejó otro. Un `ensureProfile` es idempotente porque la API permite un solo perfil por cuenta.
@@ -83,7 +90,15 @@ levanta `next dev` → crea y verifica tres usuarios → inicia sesión UNA vez 
 
 | Archivo | Cubre |
 |---|---|
-| `auth.test.ts` | sin sesión → 401 `No autenticado.` |
+| `auth.protection.test.ts` | las 24 rutas protegidas responden 401 `No autenticado.` sin sesión y con una cookie falsa |
+| `auth.flows.test.ts` | registro, login, verificación por enlace, sesión, cierre de sesión, recuperación de contraseña y rate limit |
+| `foods.test.ts` | CRUD de alimentos, validación, propiedad, duplicados (409) y borrado en cascada (LIM-05) |
+| `meals.test.ts` | CRUD de comidas guardadas, ítems, porciones y peso cocido, propiedad |
+| `entries.crud.test.ts` | registros por alimento, libre, lista y comida guardada; PATCH/DELETE; propiedad |
+| `daily-logs.test.ts` | agua, suplementos, deporte (kcal), actualización parcial, rango, copia de metas del día |
+| `stats.content.test.ts` | totales, macros, `bySlot`, calorías sin macro, meta + deporte |
+| `weights.test.ts` | upsert, orden, sincronización del peso del perfil, borrado, intrusión |
+| `profiles.test.ts` | creación y metas, límites de cada campo, PATCH, borrado en cascada, mass-assignment, LIM-06 |
 | `profiles.authorization.test.ts` | B lee el perfil de A → 404, respuesta indistinguible de un perfil inexistente, sin filtrar datos |
 | `profiles.write.test.ts` | B no puede modificar ni borrar el perfil de A; el dueño modifica y borra; segundo `DELETE` → 404 (no 500) |
 | `weights.dates.test.ts` | HIP-02: bordes de fecha (2020-01-01, hoy, hoy+1, hoy+2) y de peso (20, 400); nada se guarda al rechazar |
@@ -148,9 +163,8 @@ es redundante y ninguna entrada puede distinguirla.
 
 ## Pendiente en la capa API
 
-- Rutas sin cobertura: `foods`, `meals`, `daily-logs` (escritura), `entries/[id]`, `auth` (login, recuperación
-  de contraseña, rate limit).
 - HIP-04 (zona horaria): prioridad baja, requiere simular el reloj del servidor.
+- Regla pendiente de alimentos (ver `KNOWN-LIMITATIONS.md`): permitir nombres repetidos si los valores difieren. Requiere migración.
 - Posible hallazgo sin verificar: en `POST /api/entries` con `foods`, `snapshotDay` se ejecuta **antes** de
   validar la lista, así que un 400 por lista inválida puede dejar ya guardado el registro de metas del día.
 - `ECONNRESET` aislado visto una vez en el arranque global (no se repitió): vigilar si reaparece.

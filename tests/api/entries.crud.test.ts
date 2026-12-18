@@ -156,7 +156,7 @@ describe("registros de comida", () => {
       ["calorías ausentes", { calories: undefined }],
       ["calorías como texto", { calories: "100" }],
     ])("rechaza: %s", async (_caso, override) => {
-      const res = await post({ freeDescription: "Algo", calories: 100, ...override });
+      const res = await post({ freeDescription: "Algo", ...override });
 
       expect(res.status).toBe(400);
       expect(res.body.error).toBe("Datos de alimento libre inválidos o incompletos.");
