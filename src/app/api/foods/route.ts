@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { FoodType, ServingUnit } from "@/generated/prisma/enums";
 import { isEnumValue, isFiniteNumber, isNonEmptyString, parseMacros } from "@/lib/validate";
 import { authorizeUser } from "@/lib/session";
+import { findIdenticalFood } from "@/lib/food-duplicate";
 
 export async function GET() {
   const auth = await authorizeUser();
@@ -42,12 +43,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const existing = await prisma.food.findFirst({
-    where: { name: name.trim(), OR: [{ userId: null }, { userId: auth.user.id }] },
-  });
+  const existing = await findIdenticalFood(
+    { name: name.trim(), servingUnit, calories, ...macros.data },
+    auth.user.id
+  );
   if (existing) {
     return NextResponse.json(
-      { error: "Ya existe un alimento con ese nombre." },
+      { error: "Ya existe un alimento idéntico (mismo nombre, porción, calorías y macros)." },
       { status: 409 }
     );
   }
