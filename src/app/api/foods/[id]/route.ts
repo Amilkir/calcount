@@ -11,8 +11,14 @@ export async function PATCH(request: NextRequest, context: Context) {
   const auth = await authorizeUser();
   if (!auth.ok) return auth.response;
 
-  const body = await request.json();
-  const { name, category, icon, servingUnit, foodType, calories } = body ?? {};
+  const body = await request.json().catch(() => null);
+  if (body === null || typeof body !== "object") {
+    return NextResponse.json(
+      { error: "Datos de alimento inválidos o incompletos." },
+      { status: 400 }
+    );
+  }
+  const { name, category, icon, servingUnit, foodType, calories } = body;
 
   const data: Record<string, unknown> = {};
   if (name !== undefined) {
@@ -46,7 +52,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     data.foodType = foodType;
   }
   if (calories !== undefined) {
-    if (!isFiniteNumber(calories) || calories < 0) {
+    if (!isFiniteNumber(calories) || calories <= 0) {
       return NextResponse.json({ error: "Calorías inválidas." }, { status: 400 });
     }
     data.calories = calories;
@@ -61,6 +67,18 @@ export async function PATCH(request: NextRequest, context: Context) {
   const owned = await prisma.food.findFirst({ where: { id, userId: auth.user.id } });
   if (!owned) {
     return NextResponse.json({ error: "Alimento no encontrado." }, { status: 404 });
+  }
+  if (typeof data.name === "string") {
+    const clash = await prisma.food.findFirst({
+      where: {
+        name: data.name,
+        id: { not: id },
+        OR: [{ userId: null }, { userId: auth.user.id }],
+      },
+    });
+    if (clash) {
+      return NextResponse.json({ error: "Ya existe un alimento con ese nombre." }, { status: 409 });
+    }
   }
   const food = await prisma.food.update({ where: { id }, data });
   return NextResponse.json(food);

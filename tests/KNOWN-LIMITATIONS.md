@@ -38,6 +38,27 @@ que no tiene `min`. Efecto práctico: el rango resultante supera los 366 días y
 Esto solo es seguro si **todas** las entradas se validan antes. Ver HIP-01 y HIP-02: al momento de escribir esto no todas lo hacían; `fix/date-validation` agregó esa validación en la API (ya en `main`) y `tests/api/` la verifica por HTTP.
 **Prueba:** `tests/unit/lib/date.test.ts` → "LIM-04".
 
+### LIM-05 · Borrar un alimento propio borra también sus registros y su lugar en las comidas
+`Food` → `FoodEntry` y `MealTemplateItem` tienen `onDelete: Cascade`: al eliminar un alimento personalizado desaparecen
+los registros de consumo que lo usaban (cambia el historial de calorías) y se quita de las comidas guardadas.
+No se considera deseable.
+**Estado:** registrado, sin cambio de código ni de esquema.
+**Prueba:** `tests/api/foods.test.ts` → "LIM-05".
+
+### LIM-06 · `PATCH /api/profiles/[id]` con JSON mal formado responde 200
+A diferencia de `POST`, el cuerpo ilegible se trata como vacío: no cambia nada y responde 200 en lugar de 400.
+**Estado:** sin corregir (no hay datos en riesgo).
+**Prueba:** `tests/api/profiles.test.ts` → "LIM-06".
+
+### Pendiente · Nombres de alimento repetidos
+Regla de negocio deseada: dos alimentos con el mismo nombre y valores distintos (porciones, macros) deben poder
+coexistir; solo un registro idéntico es error. Hoy `@@unique([userId, name])` lo impide (409 al crear y al renombrar).
+Cambiarlo exige una migración y va en un PR aparte; los tests actuales fijan el comportamiento vigente.
+
+### Observación · Orden de validación y autorización en `POST /api/entries`
+Se valida primero el cuerpo y después la propiedad del perfil: una fecha inválida da 400 incluso con el perfil de otro usuario.
+No filtra datos, pero el orden queda fijado por `tests/api/entries.dates.test.ts`.
+
 ## Hallazgos de la capa API (HIP-xx)
 
 > **Estado general:** HIP-01, HIP-02 y HIP-03 se arreglaron en `fix/date-validation` (ya en `main`)

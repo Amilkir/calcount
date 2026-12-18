@@ -1,31 +1,39 @@
-// Constantes compartidas entre el arranque global y los tests de API.
 export const PORT = 3100;
 export const BASE_URL = `http://localhost:${PORT}`;
 
-// Rutas relativas a la raíz del proyecto.
 export const WRANGLER_CONFIG = "tests/api/wrangler.test.jsonc";
 export const STATE_PARENT = "node_modules/.cache/wrangler-test/state";
 export const STATE_DIR = `${STATE_PARENT}/v3`;
+export const SERVER_LOG = `${STATE_PARENT}/server.log`;
 export const DB_NAME = "calcount-db-test";
 
 export type TestUser = { name: string; email: string; password: string };
 
-// Dos usuarios fijos: A es "el dueño" y B es "el intruso" en los tests de autorización.
+export const ROLES = ["A", "B", "C", "D", "E", "F"] as const;
+export type Role = (typeof ROLES)[number];
+
 // El dominio .test está reservado (RFC 2606): nunca resuelve a un buzón real.
-export const USER_A: TestUser = {
-  name: "QA Usuario A",
-  email: "usuario.a@example.test",
-  password: "Prueba-A-12345",
-};
-export const USER_B: TestUser = {
-  name: "QA Usuario B",
-  email: "usuario.b@example.test",
-  password: "Prueba-B-12345",
-};
-// C es el usuario "desechable": solo lo usan las pruebas DESTRUCTIVAS (borrar o modificar su
-// propio perfil). Así, si una prueba o un bug rompe el perfil de C, A y B quedan intactos.
-export const USER_C: TestUser = {
-  name: "QA Usuario C",
-  email: "usuario.c@example.test",
-  password: "Prueba-C-12345",
+function user(role: Role): TestUser {
+  return {
+    name: `QA Usuario ${role}`,
+    email: `usuario.${role.toLowerCase()}@example.test`,
+    password: `Prueba-${role}-12345`,
+  };
+}
+
+/**
+ * A: dueño de datos que otros intentan leer o modificar (solo lectura, no se destruye).
+ * B: intruso en las pruebas de autorización.
+ * C: perfiles, pesos y comidas por fecha (escrituras destructivas).
+ * D: catálogo de alimentos y comidas guardadas.
+ * E: registros de comida, hábitos diarios y estadísticas.
+ * F: creación y validación de perfiles.
+ */
+export const USERS: Record<Role, TestUser> = {
+  A: user("A"),
+  B: user("B"),
+  C: user("C"),
+  D: user("D"),
+  E: user("E"),
+  F: user("F"),
 };
