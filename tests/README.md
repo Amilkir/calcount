@@ -1,10 +1,10 @@
 # Tests de Calcount
 
-Pirámide de pruebas del proyecto. Hoy existe la capa **unit**; API, E2E y CI completo vienen después.
+Pirámide de pruebas del proyecto. Existen las capas **unit** y **API**; E2E y CI completo vienen después.
 
 ```
         /\        E2E (Playwright)      → pendiente: pocos, flujos críticos
-       /  \       API                   → pendiente: contratos y reglas del servidor
+       /  \       API (Vitest + fetch)  → HECHO (parcial): autorización, fechas, rangos
       /____\      Unit (Vitest)         → HECHO: lógica pura de src/lib
 ```
 
@@ -14,9 +14,10 @@ las de arriba son lentas y frágiles pero prueban el sistema integrado. Se invie
 ## Cómo correrlas
 
 ```powershell
-npm test               # una pasada
-npm run test:watch     # re-ejecuta al guardar
-npm run test:coverage  # cobertura de src/lib
+npm test               # unit: una pasada
+npm run test:watch     # unit: re-ejecuta al guardar
+npm run test:coverage  # unit: cobertura de src/lib
+npm run test:api       # API: levanta su propio servidor y base de datos (~40 s)
 ```
 
 Requisito: `npx prisma generate` al menos una vez (`sports.ts` importa `WorkoutType` del cliente generado,
@@ -33,8 +34,10 @@ tests/
   unit/lib/        un archivo por módulo de src/lib (espejo de la carpeta fuente)
   unit/helpers/    tests de los propios helpers de prueba
   helpers/         factories.ts (datos de prueba), pairwise.ts (generador all-pairs)
+  api/             pruebas de API contra un servidor real (ver más abajo)
   KNOWN-LIMITATIONS.md   hallazgos y limitaciones (LIM-xx confirmadas, HIP-xx por verificar)
-vitest.config.mts  alias @ → src, include tests/unit/**, TZ fijada
+vitest.config.mts       unit: alias @ → src, include tests/unit/**, TZ fijada
+vitest.api.config.mts   API: include tests/api/**, arranque global, un archivo a la vez
 ```
 
 - **Espejo de `src/lib`:** dado un módulo, se sabe dónde está su test.
@@ -42,43 +45,119 @@ vitest.config.mts  alias @ → src, include tests/unit/**, TZ fijada
 - **`vitest.config.mts` fija `TZ=America/New_York`:** las pruebas de fechas dependen de la zona y del
   horario de verano; sin fijarla, pasarían o fallarían según la máquina (y el CI corre en UTC).
 
+## Capa API
+
+Las pruebas hacen peticiones HTTP reales a `next dev` con una base D1 **local y aislada**. Nunca tocan
+producción ni la base de desarrollo.
+
+**Aislamiento (por qué existe `tests/api/wrangler.test.jsonc`):**
+- Config de wrangler propio: otra base (`calcount-db-test`) en `node_modules/.cache/wrangler-test/`, que el
+  arranque global **borra y recrea** en cada corrida. No comparte datos con `npm run dev`.
+- **Sin `RESEND_API_KEY`:** el servidor de pruebas no puede enviar correos (la app solo avisa en consola).
+- `next.config.ts` lee `CALCOUNT_WRANGLER_CONFIG` y `CALCOUNT_STATE_DIR`; sin ellas todo funciona como antes.
+- Puerto 3100 (el de desarrollo es el 3000).
+
+**Arranque global (`tests/api/global-setup.ts`):** borra la base de pruebas → aplica las migraciones →
+levanta `next dev` → crea y verifica tres usuarios → inicia sesión UNA vez por usuario → al terminar apaga el servidor.
+
+| Usuario | Para qué |
+|---|---|
+| A | "la víctima": dueño de los datos que otros intentan leer o modificar |
+| B | "el intruso": prueba que no puede acceder a datos de A ni de C |
+| C | "desechable": solo para pruebas destructivas o que mueven datos (borrar perfil, pesos, comidas) |
+
+**Decisiones que conviene conocer:**
+- **Verificación de correo:** la app exige correo verificado para iniciar sesión. El arranque global marca
+  `emailVerified = 1` directamente en la base de PRUEBAS tras el signup real. El flujo del correo se probará en E2E.
+- **Un solo login por usuario:** better-auth limita el login (429). Los tests usan `clientFor("A" | "B" | "C")`,
+  que reutiliza la cookie creada en el arranque, en lugar de iniciar sesión otra vez.
+- **Los archivos corren uno tras otro** (`fileParallelism: false`): comparten base y límite de peticiones.
+- **Independencia entre tests:** cada test crea o limpia lo que necesita (`ensureProfile`, `afterEach`). Ninguno
+  supone el estado que dejó otro. Un `ensureProfile` es idempotente porque la API permite un solo perfil por cuenta.
+- **Se verifica el EFECTO, no solo la respuesta:** un 404 dice lo que la API respondió, no lo que hizo. Tras un
+  intento de intrusión se vuelve a leer el dato; tras un 400 se comprueba que no se guardó nada.
+- **"Hoy" es el día UTC del servidor.** Si un test calcula una fecha justo antes de las 00:00 UTC y la petición
+  llega después, los bordes "hoy+1 / hoy+2" se corren un día (ventana de segundos; ver `helpers/dates.ts`).
+
+**Qué cubre hoy:**
+
+| Archivo | Cubre |
+|---|---|
+| `auth.test.ts` | sin sesión → 401 `No autenticado.` |
+| `profiles.authorization.test.ts` | B lee el perfil de A → 404, respuesta indistinguible de un perfil inexistente, sin filtrar datos |
+| `profiles.write.test.ts` | B no puede modificar ni borrar el perfil de A; el dueño modifica y borra; segundo `DELETE` → 404 (no 500) |
+| `weights.dates.test.ts` | HIP-02: bordes de fecha (2020-01-01, hoy, hoy+1, hoy+2) y de peso (20, 400); nada se guarda al rechazar |
+| `entries.dates.test.ts` | HIP-01: escritura vs. lectura de fechas, sin `DailyLog` basura, B no accede a comidas de C |
+| `stats.range.test.ts` | HIP-03: rango enorme rechazado rápido; 366 sí, 367 no |
+| `smoke.test.ts` | comprueba que la infraestructura funciona (si falla, el problema es el entorno) |
+
 ## Técnicas usadas (y dónde verlas)
 
 | Técnica | Para qué | Ejemplo |
 |---|---|---|
 | Tablas de decisión | reglas con varias condiciones (déficit, piso, embarazo) | `calories.test.ts`, `macros.test.ts` |
-| Valores límite / particiones | umbrales (≥4 pesos, 14 días, 70 %) | `adaptive.test.ts` |
+| Valores límite / particiones | umbrales (≥4 pesos, 14 días, 70 %, 2020-01-01, 366 días) | `adaptive.test.ts`, `weights.dates.test.ts` |
 | Pairwise (all-pairs) | 19 factores: 39 casos cubren 1816 pares en vez de 3.6 mil millones de combinaciones | `calories.pairwise.test.ts` |
 | Invariantes / propiedades | verdades que valen para cualquier entrada | `calories.pairwise.test.ts`, `date.test.ts` |
 | Relaciones metamórficas | si cambio X de forma conocida, la salida cambia de forma conocida | `adaptive.test.ts` |
 | Caracterización (`LIM-xx`) | fijar el comportamiento actual de un borde sin decidir si es correcto | `date.test.ts`, `macros.test.ts` |
 | Relojes simulados | "hoy" y medianoche sin depender de la hora real | `date.test.ts` |
 | TDD rojo → verde | el test se escribe y se ve fallar antes del arreglo | `body-fat.test.ts` |
+| Pruebas de autorización (IDOR) | un usuario no accede a datos de otro, ni siquiera sabe si existen | `profiles.*.test.ts` |
+| Efecto, no solo respuesta | comprobar el estado real tras la petición | `profiles.write.test.ts`, `weights.dates.test.ts` |
 
 ## Convenciones
 
 1. **El valor esperado sale de un cálculo independiente hecho a mano**, nunca de copiar lo que devuelve el
    código (si no, el test solo confirma lo que ya hace). Se anota el cálculo en un comentario.
 2. **Un test, una razón para fallar**; el nombre dice la regla de negocio, no la función.
-3. **Sin aleatoriedad ni reloj real:** el generador pairwise es determinista; las fechas usan fake timers.
+3. **Sin aleatoriedad ni reloj real en unit:** el generador pairwise es determinista; las fechas usan fake timers.
+   (En API el reloj es el real del servidor: por eso los bordes se calculan justo antes de enviar.)
 4. **Evitar floats ambiguos en bordes:** usar valores exactos en binario (p. ej. 100 kg, no 81.2).
 5. Un hallazgo que no se corrige se registra en `KNOWN-LIMITATIONS.md` con un test que lo fija.
+6. **Un test pasa en verde no demuestra nada hasta verlo fallar** (ver siguiente sección).
 
 ## Un test que nunca falla no prueba nada
 
 Para comprobar que los tests detectan errores se hizo **mutation testing manual**: se altera una línea
-del código (`<` por `<=`, quitar un `*1.2`…) y se verifica que algún test falle. Resultado: calorías,
-pairwise, adaptativo, macros y fechas (24 mutantes) detectados; un mutante `<`/`<=` sobrevivió al principio
-y obligó a añadir el borde exacto de 14/20 días = 70 %. Pendiente: mutar `validate.ts`/`date-range`
-(ver rama `fix/date-validation`).
+del código (`<` por `<=`, quitar un `*1.2`…), se verifica que algún test falle y se restaura con `git checkout`.
+
+- **Unit:** calorías, pairwise, adaptativo, macros y fechas (24 mutantes) detectados; un mutante `<`/`<=`
+  sobrevivió al principio y obligó a añadir el borde exacto de 14/20 días = 70 %.
+- **API, autorización:** se quitó el filtro `userId` de `authorizeProfile` (`src/lib/session.ts`): fallaron 7 de
+  14 tests de intrusión. Con el bug activo, B leyó, modificó y borró el perfil de A.
+- **API, fechas y rangos** (`validate.ts` y `date.ts`), 6 mutantes:
+
+| Mutante | Resultado |
+|---|---|
+| `>=` por `>` en el mínimo 2020-01-01 | detectado (2 tests) |
+| `<=` por `<` en el límite hoy+1 | detectado (2 tests) |
+| margen de +1 a +2 días | detectado (3 tests) |
+| quitar el `+ 1` de `daysInclusive` (error de uno) | detectado (1 test) |
+| `isAllowedLogDate` sin comprobar que la fecha sea real | detectado (11 tests) |
+| quitar la comprobación del **día** del mes en `isCalendarDateKey` | **sobrevivió: mutante equivalente** |
+
+El que sobrevivió no es un hueco de los tests: si el día no existe en el mes (30 de febrero, día 0),
+`setUTCFullYear` desborda al mes siguiente o anterior y la comprobación del **mes** ya lo rechaza. La del día
+es redundante y ninguna entrada puede distinguirla.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
 `stats-calc.ts`, `sports.ts`, `profile-input.ts`, `supplements.ts`, `daily-log.ts`, `text.ts`,
-`autofill.ts`, `meals.ts`, `profile-form.ts`. Los tests de `validate.ts` y del rango de fechas llegan con
-la rama `fix/date-validation`.
+`autofill.ts`, `meals.ts`, `profile-form.ts`.
+
+## Pendiente en la capa API
+
+- Rutas sin cobertura: `foods`, `meals`, `daily-logs` (escritura), `entries/[id]`, `auth` (login, recuperación
+  de contraseña, rate limit).
+- HIP-04 (zona horaria): prioridad baja, requiere simular el reloj del servidor.
+- Posible hallazgo sin verificar: en `POST /api/entries` con `foods`, `snapshotDay` se ejecuta **antes** de
+  validar la lista, así que un 400 por lista inválida puede dejar ya guardado el registro de metas del día.
+- `ECONNRESET` aislado visto una vez en el arranque global (no se repitió): vigilar si reaparece.
 
 ## CI
 
-`.github/workflows/tests.yml` corre tipos (`tsc`) y `npm test` en cada pull request. **No** bloquea el
-despliegue a producción (`deploy.yml` no se tocó): conectar ambos es una decisión pendiente.
+`.github/workflows/tests.yml` corre tipos (`tsc`) y `npm test` (unit) en cada pull request. **Los tests de API
+no están en CI todavía**: levantan `next dev` y `wrangler`, tardan ~40 s y conviene confirmar su estabilidad
+antes de exigirlos. Tampoco bloquea el despliegue a producción (`deploy.yml` no se tocó): conectar ambos es
+una decisión pendiente.
