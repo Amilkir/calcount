@@ -22,3 +22,10 @@ export const USER_B: TestUser = {
   email: "usuario.b@example.test",
   password: "Prueba-B-12345",
 };
+// C es el usuario "desechable": solo lo usan las pruebas DESTRUCTIVAS (borrar o modificar su
+// propio perfil). Así, si una prueba o un bug rompe el perfil de C, A y B quedan intactos.
+export const USER_C: TestUser = {
+  name: "QA Usuario C",
+  email: "usuario.c@example.test",
+  password: "Prueba-C-12345",
+};

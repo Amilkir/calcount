@@ -11,6 +11,7 @@ import {
   STATE_PARENT,
   USER_A,
   USER_B,
+  USER_C,
   WRANGLER_CONFIG,
   type TestUser,
 } from "./helpers/config";
@@ -94,12 +95,14 @@ export async function setup(project: TestProject) {
   // 4) Usuarios A y B, una sola vez para toda la suite.
   await signUpAndVerify(USER_A);
   await signUpAndVerify(USER_B);
+  await signUpAndVerify(USER_C);
 
   // 5) Un único login por usuario, compartido con todos los tests: el rate limit de better-auth
   //    (429) corta los logins repetidos en una ventana de ~10 s.
   project.provide("sessions", {
     A: await loginCookie(USER_A),
     B: await loginCookie(USER_B),
+    C: await loginCookie(USER_C),
   });
 }
 
