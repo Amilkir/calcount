@@ -55,22 +55,23 @@ export function anonymous(): ApiClient {
 }
 
 /**
- * Inicia sesión por HTTP y devuelve un cliente con la cookie ya puesta.
+ * Inicia sesión por HTTP y devuelve el valor para la cabecera Cookie.
  * Se usa getSetCookie(): separa bien cada cookie (partir el header a mano por comas falla).
+ * OJO: el login tiene rate limit (429). Los tests NO lo llaman: usan clientFor() (ver sessions.ts).
  */
-export async function loginAs(user: TestUser): Promise<ApiClient> {
+export async function loginCookie(user: TestUser): Promise<string> {
   const res = await fetch(`${BASE_URL}/api/auth/sign-in/email`, {
     method: "POST",
     headers: { Origin: BASE_URL, "Content-Type": "application/json" },
     body: JSON.stringify({ email: user.email, password: user.password }),
   });
   if (res.status !== 200) {
-    throw new Error(`loginAs(${user.email}) falló con ${res.status}: ${await res.text()}`);
+    throw new Error(`loginCookie(${user.email}) falló con ${res.status}: ${await res.text()}`);
   }
   const cookie = res.headers
     .getSetCookie()
     .map((c) => c.split(";")[0])
     .join("; ");
-  if (!cookie) throw new Error(`loginAs(${user.email}): la respuesta no trajo cookie de sesión.`);
-  return new ApiClient(cookie);
+  if (!cookie) throw new Error(`loginCookie(${user.email}): la respuesta no trajo cookie de sesión.`);
+  return cookie;
 }

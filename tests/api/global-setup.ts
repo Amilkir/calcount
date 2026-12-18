@@ -1,6 +1,8 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { mkdirSync, openSync, rmSync } from "node:fs";
 import path from "node:path";
+import type { TestProject } from "vitest/node";
+import { loginCookie } from "./helpers/client";
 import {
   BASE_URL,
   DB_NAME,
@@ -61,7 +63,7 @@ async function signUpAndVerify(user: TestUser) {
   ]);
 }
 
-export async function setup() {
+export async function setup(project: TestProject) {
   // 1) Base limpia: se borra SOLO la carpeta de pruebas (nunca la de desarrollo).
   rmSync(STATE_PARENT, { recursive: true, force: true });
   mkdirSync(STATE_PARENT, { recursive: true });
@@ -92,6 +94,13 @@ export async function setup() {
   // 4) Usuarios A y B, una sola vez para toda la suite.
   await signUpAndVerify(USER_A);
   await signUpAndVerify(USER_B);
+
+  // 5) Un único login por usuario, compartido con todos los tests: el rate limit de better-auth
+  //    (429) corta los logins repetidos en una ventana de ~10 s.
+  project.provide("sessions", {
+    A: await loginCookie(USER_A),
+    B: await loginCookie(USER_B),
+  });
 }
 
 export async function teardown() {
