@@ -156,6 +156,22 @@ El que sobrevivió no es un hueco de los tests: si el día no existe en el mes (
 `setUTCFullYear` desborda al mes siguiente o anterior y la comprobación del **mes** ya lo rechaza. La del día
 es redundante y ninguna entrada puede distinguirla.
 
+- **API, rutas nuevas**, 11 mutantes (todos detectados):
+
+| Mutante | Tests que fallan |
+|---|---|
+| renombrar alimento sin chequeo de nombre repetido | 2 |
+| calorías `<= 0` por `< 0` al crear alimento | 1 |
+| quitar el filtro `userId` al editar un alimento | 2 |
+| quitar el filtro `userId` al borrar una comida | 1 |
+| quitar el filtro de dueño en `entries/[id]` | 1 |
+| calorías por 100 g sin dividir entre 100 | 7 |
+| agua máxima `>` por `>=` | 1 |
+| quitar el redondeo del agua | 1 |
+| peso del perfil tomado del registro más antiguo | 2 |
+| edad máxima 120 → 121 | 1 |
+| nombre de perfil máximo 50 → 51 | 1 |
+
 ## Pendiente en la capa unit (módulos puros sin test)
 
 `stats-calc.ts`, `sports.ts`, `profile-input.ts`, `supplements.ts`, `daily-log.ts`, `text.ts`,
