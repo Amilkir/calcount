@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   const auth = await authorizeUser();
   if (!auth.ok) return auth.response;
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
   const { name, category, icon, servingUnit, foodType, calories } = body ?? {};
   const macros = parseMacros(body);
   if (!macros.ok) {
@@ -34,7 +34,7 @@ export async function POST(request: NextRequest) {
     !isEnumValue(ServingUnit, servingUnit) ||
     !isEnumValue(FoodType, foodType) ||
     !isFiniteNumber(calories) ||
-    calories < 0
+    calories <= 0
   ) {
     return NextResponse.json(
       { error: "Datos de alimento inválidos o incompletos." },
