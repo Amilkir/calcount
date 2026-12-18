@@ -14,7 +14,16 @@ import {
 import { utcDateKey } from "./helpers/dates";
 import { clientFor } from "./helpers/sessions";
 
-const CATALOG_FOOD = { id: "global-arroz-cocido", name: "Arroz cocido" };
+const CATALOG_FOOD = {
+  id: "global-arroz-cocido",
+  name: "Arroz cocido",
+  servingUnit: "GRAMS_100",
+  calories: 130,
+  protein: 2.7,
+  carbs: 28,
+  fat: 0.3,
+};
+const IDENTICAL = "Ya existe un alimento idéntico (mismo nombre, porción, calorías y macros).";
 const INVALID_FOOD = "Datos de alimento inválidos o incompletos.";
 
 describe("alimentos", () => {
@@ -131,26 +140,76 @@ describe("alimentos", () => {
       expect((res.body as ErrorBody).error).toBe(INVALID_FOOD);
     });
 
-    it("responde 409 si ya existe un alimento propio con ese nombre", async () => {
-      const first = await createFood(client);
-      const res = await client.post<ErrorBody>("/api/foods", foodBody({ name: first.name }));
+    describe("nombres repetidos: solo el alimento idéntico es error", () => {
+      const withMacros = { calories: 200, protein: 10, carbs: 20, fat: 5 };
 
-      expect(res.status).toBe(409);
-      expect(res.body.error).toBe("Ya existe un alimento con ese nombre.");
-    });
+      it("responde 409 si ya existe un alimento propio idéntico", async () => {
+        const first = await createFood(client, withMacros);
+        const res = await client.post<ErrorBody>("/api/foods", foodBody({ ...withMacros, name: first.name }));
 
-    it("el nombre repetido se detecta ignorando espacios alrededor", async () => {
-      const first = await createFood(client);
-      const res = await client.post<ErrorBody>("/api/foods", foodBody({ name: `  ${first.name}  ` }));
+        expect(res.status).toBe(409);
+        expect(res.body.error).toBe(IDENTICAL);
+      });
 
-      expect(res.status).toBe(409);
-    });
+      it("el duplicado se detecta ignorando espacios alrededor del nombre", async () => {
+        const first = await createFood(client);
+        const res = await client.post<ErrorBody>("/api/foods", foodBody({ name: `  ${first.name}  ` }));
 
-    it("responde 409 si el nombre coincide con un alimento del catálogo", async () => {
-      const res = await client.post<ErrorBody>("/api/foods", foodBody({ name: CATALOG_FOOD.name }));
+        expect(res.status).toBe(409);
+      });
 
-      expect(res.status).toBe(409);
-      expect(res.body.error).toBe("Ya existe un alimento con ese nombre.");
+      it("categoría, tipo e ícono distintos no evitan el duplicado", async () => {
+        const first = await createFood(client, withMacros);
+        const res = await client.post<ErrorBody>(
+          "/api/foods",
+          foodBody({ ...withMacros, name: first.name, category: "Otra", foodType: "GRASAS", icon: "🥑" })
+        );
+
+        expect(res.status).toBe(409);
+      });
+
+      it.each([
+        ["calorías", { calories: 201 }],
+        ["unidad de porción", { servingUnit: "UNIT" }],
+        ["proteína", { protein: 11 }],
+        ["carbohidratos", { carbs: 21 }],
+        ["grasa", { fat: 6 }],
+        ["un macro ausente", { fat: undefined }],
+      ])("se permite el mismo nombre si difiere %s", async (_campo, override) => {
+        const first = await createFood(client, withMacros);
+        const res = await client.post<FoodResponse>(
+          "/api/foods",
+          foodBody({ ...withMacros, name: first.name, ...override })
+        );
+
+        expect(res.status).toBe(201);
+        expect(res.body.id).not.toBe(first.id);
+      });
+
+      it("ambos alimentos con el mismo nombre quedan en el listado", async () => {
+        const first = await createFood(client, withMacros);
+        const second = await createFood(client, { ...withMacros, name: first.name, calories: 250 });
+        const list = await client.get<FoodResponse[]>("/api/foods");
+
+        const sameName = list.body.filter((f) => f.name === first.name).map((f) => f.id);
+        expect(sameName.sort()).toEqual([first.id, second.id].sort());
+      });
+
+      it("responde 409 si es idéntico a un alimento del catálogo", async () => {
+        const res = await client.post<ErrorBody>("/api/foods", foodBody({ ...CATALOG_FOOD, id: undefined }));
+
+        expect(res.status).toBe(409);
+        expect(res.body.error).toBe(IDENTICAL);
+      });
+
+      it("se permite el nombre del catálogo con otras calorías", async () => {
+        const res = await client.post<FoodResponse>(
+          "/api/foods",
+          foodBody({ name: CATALOG_FOOD.name, calories: 999 })
+        );
+
+        expect(res.status).toBe(201);
+      });
     });
 
     it("otro usuario puede crear un alimento con el mismo nombre que uno ajeno", async () => {
@@ -248,18 +307,41 @@ describe("alimentos", () => {
       expect(res.status).toBe(400);
     });
 
-    it("responde 409 al renombrar a un nombre propio que ya existe", async () => {
-      const first = await createFood(client);
-      const second = await createFood(client);
-      const res = await client.patch<ErrorBody>(`/api/foods/${second.id}`, { name: first.name });
+    it("responde 409 si la edición deja el alimento idéntico a otro propio", async () => {
+      const first = await createFood(client, { calories: 200 });
+      const second = await createFood(client, { calories: 300 });
+      const res = await client.patch<ErrorBody>(`/api/foods/${second.id}`, { name: first.name, calories: 200 });
 
       expect(res.status).toBe(409);
-      expect(res.body.error).toBe("Ya existe un alimento con ese nombre.");
+      expect(res.body.error).toBe(IDENTICAL);
     });
 
-    it("responde 409 al renombrar a un nombre del catálogo", async () => {
-      const food = await createFood(client);
-      const res = await client.patch<ErrorBody>(`/api/foods/${food.id}`, { name: CATALOG_FOOD.name });
+    it("responde 409 si la edición lo deja idéntico a un alimento del catálogo", async () => {
+      const food = await createFood(client, { calories: 999 });
+      const res = await client.patch<ErrorBody>(`/api/foods/${food.id}`, {
+        name: CATALOG_FOOD.name,
+        calories: CATALOG_FOOD.calories,
+        protein: CATALOG_FOOD.protein,
+        carbs: CATALOG_FOOD.carbs,
+        fat: CATALOG_FOOD.fat,
+      });
+
+      expect(res.status).toBe(409);
+    });
+
+    it("renombrar a un nombre existente es válido si los valores difieren", async () => {
+      const first = await createFood(client, { calories: 200 });
+      const second = await createFood(client, { calories: 300 });
+      const res = await client.patch<FoodResponse>(`/api/foods/${second.id}`, { name: first.name });
+
+      expect(res.status).toBe(200);
+      expect(res.body.name).toBe(first.name);
+    });
+
+    it("cambiar solo las calorías para igualar a otro alimento del mismo nombre responde 409", async () => {
+      const first = await createFood(client, { calories: 200 });
+      const second = await createFood(client, { name: first.name, calories: 300 });
+      const res = await client.patch<ErrorBody>(`/api/foods/${second.id}`, { calories: 200 });
 
       expect(res.status).toBe(409);
     });

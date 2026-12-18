@@ -50,10 +50,12 @@ A diferencia de `POST`, el cuerpo ilegible se trata como vacío: no cambia nada 
 **Estado:** sin corregir (no hay datos en riesgo).
 **Prueba:** `tests/api/profiles.test.ts` → "LIM-06".
 
-### Pendiente · Nombres de alimento repetidos
-Regla de negocio deseada: dos alimentos con el mismo nombre y valores distintos (porciones, macros) deben poder
-coexistir; solo un registro idéntico es error. Hoy `@@unique([userId, name])` lo impide (409 al crear y al renombrar).
-Cambiarlo exige una migración y va en un PR aparte; los tests actuales fijan el comportamiento vigente.
+### Resuelto · Nombres de alimento repetidos
+Antes, `@@unique([userId, name])` impedía dos alimentos con el mismo nombre. Ahora (migración `0012`) se permiten, y solo es
+error (409) un alimento **idéntico** a otro propio o del catálogo: mismo nombre, unidad de porción, calorías y macros
+(categoría, tipo e ícono no cuentan; un macro ausente equivale a null). Aplica al crear y al editar.
+**Pendiente de UI:** las listas muestran los nombres repetidos sin distinguirlos (p. ej. por calorías); queda para otro PR.
+**Prueba:** `tests/api/foods.test.ts` → "nombres repetidos".
 
 ### Observación · Orden de validación y autorización en `POST /api/entries`
 Se valida primero el cuerpo y después la propiedad del perfil: una fecha inválida da 400 incluso con el perfil de otro usuario.

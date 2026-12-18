@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { FoodType, ServingUnit } from "@/generated/prisma/enums";
 import { isEnumValue, isFiniteNumber, isNonEmptyString, parseMacros } from "@/lib/validate";
 import { authorizeUser } from "@/lib/session";
+import { findIdenticalFood } from "@/lib/food-duplicate";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -68,17 +69,13 @@ export async function PATCH(request: NextRequest, context: Context) {
   if (!owned) {
     return NextResponse.json({ error: "Alimento no encontrado." }, { status: 404 });
   }
-  if (typeof data.name === "string") {
-    const clash = await prisma.food.findFirst({
-      where: {
-        name: data.name,
-        id: { not: id },
-        OR: [{ userId: null }, { userId: auth.user.id }],
-      },
-    });
-    if (clash) {
-      return NextResponse.json({ error: "Ya existe un alimento con ese nombre." }, { status: 409 });
-    }
+  const result = { ...owned, ...data } as typeof owned;
+  const clash = await findIdenticalFood(result, auth.user.id, id);
+  if (clash) {
+    return NextResponse.json(
+      { error: "Ya existe un alimento idéntico (mismo nombre, porción, calorías y macros)." },
+      { status: 409 }
+    );
   }
   const food = await prisma.food.update({ where: { id }, data });
   return NextResponse.json(food);

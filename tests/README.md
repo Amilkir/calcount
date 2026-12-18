@@ -92,7 +92,7 @@ Cada dominio tiene su usuario para que ningún archivo dependa de los datos de o
 |---|---|
 | `auth.protection.test.ts` | las 24 rutas protegidas responden 401 `No autenticado.` sin sesión y con una cookie falsa |
 | `auth.flows.test.ts` | registro, login, verificación por enlace, sesión, cierre de sesión, recuperación de contraseña y rate limit |
-| `foods.test.ts` | CRUD de alimentos, validación, propiedad, duplicados (409) y borrado en cascada (LIM-05) |
+| `foods.test.ts` | CRUD de alimentos, validación, propiedad, regla de duplicado idéntico (409) y borrado en cascada (LIM-05) |
 | `meals.test.ts` | CRUD de comidas guardadas, ítems, porciones y peso cocido, propiedad |
 | `entries.crud.test.ts` | registros por alimento, libre, lista y comida guardada; PATCH/DELETE; propiedad |
 | `daily-logs.test.ts` | agua, suplementos, deporte (kcal), actualización parcial, rango, copia de metas del día |
@@ -180,7 +180,7 @@ es redundante y ninguna entrada puede distinguirla.
 ## Pendiente en la capa API
 
 - HIP-04 (zona horaria): prioridad baja, requiere simular el reloj del servidor.
-- Regla pendiente de alimentos (ver `KNOWN-LIMITATIONS.md`): permitir nombres repetidos si los valores difieren. Requiere migración.
+- Interfaz: distinguir en las listas los alimentos con el mismo nombre (la API ya los permite).
 - Posible hallazgo sin verificar: en `POST /api/entries` con `foods`, `snapshotDay` se ejecuta **antes** de
   validar la lista, así que un 400 por lista inválida puede dejar ya guardado el registro de metas del día.
 - `ECONNRESET` aislado visto una vez en el arranque global (no se repitió): vigilar si reaparece.

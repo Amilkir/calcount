@@ -320,7 +320,8 @@ model Food {
   entries     FoodEntry[]
   mealItems   MealTemplateItem[]
 
-  @@unique([userId, name])
+  // Nombres repetidos permitidos; la API rechaza solo el alimento idéntico (ver food-duplicate.ts).
+  @@index([userId, name])
 }
 
 // Comida guardada (plantilla) para cargar varios alimentos de una vez. Ej.: "Desayuno típico".
