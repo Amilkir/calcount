@@ -35,28 +35,28 @@ que no tiene `min`. Efecto práctico: el rango resultante supera los 366 días y
 
 ### LIM-04 · `date.ts` no valida el formato; confía en que la API lo haga
 `addDays("2026-13-45", 0)` devuelve `"2027-02-14"` y `addDays("hola", 1)` devuelve `"NaN-NaN-NaN"`.
-Esto solo es seguro si **todas** las entradas se validan antes. Ver HIP-01 y HIP-02: al momento de escribir esto no todas lo hacían; la rama `fix/date-validation` agrega esa validación en la API (hay que verificarla en la capa API).
+Esto solo es seguro si **todas** las entradas se validan antes. Ver HIP-01 y HIP-02: al momento de escribir esto no todas lo hacían; `fix/date-validation` agregó esa validación en la API (ya en `main`) y `tests/api/` la verifica por HTTP.
 **Prueba:** `tests/unit/lib/date.test.ts` → "LIM-04".
 
-## Hallazgos por verificar en la capa API
+## Hallazgos de la capa API (HIP-xx)
 
-> **Estado general:** HIP-01, HIP-02 y HIP-03 ya tienen un arreglo en la rama `fix/date-validation`
-> (`isCalendarDateKey` / `isAllowedLogDate` / `daysInclusive`, con tests unitarios). El cableado en las rutas
-> solo está verificado por typecheck y revisión: **sigue pendiente confirmarlo con tests de API** (local, nunca producción).
+> **Estado general:** HIP-01, HIP-02 y HIP-03 se arreglaron en `fix/date-validation` (ya en `main`)
+> (`isCalendarDateKey` / `isAllowedLogDate` / `daysInclusive`) y **ahora están verificados por HTTP contra un servidor local**
+> (`tests/api/`, nunca producción) y con mutation testing. HIP-04 sigue pendiente (prioridad baja).
 
 ### HIP-01 · Rutas de registros aceptan cualquier texto como fecha
 `GET/POST /api/entries` y `GET /api/entries/summary` solo comprueban que la fecha sea un texto no vacío
 (`isNonEmptyString`). Al crear un registro con `date: "hola"`, `snapshotDay` lo considera "reciente"
 (`"hola" >= "2026-12-14"` es verdadero al comparar texto) y crearía un registro `DailyLog` con esa fecha.
 La interfaz no permite enviarlo; una llamada directa a la API, sí.
-**Estado:** arreglo en `fix/date-validation` (400 ante fechas que no son un día real).
+**Estado:** arreglado (400 ante fechas que no son un día real). **Verificado por API:** `tests/api/entries.dates.test.ts` (escritura 400 sin guardar la comida ni el `DailyLog`; lectura de un día real futuro o antiguo = 200 con lista vacía, decisión confirmada).
 **Cómo verificar:** test de API que envíe `date: "hola"` y revise la respuesta y la base local.
 
 ### HIP-02 · Rutas con regex aceptan fechas imposibles o futuras
 `weights`, `daily-logs` y `stats` validan con `/^\d{4}-\d{2}-\d{2}$/`, que solo comprueba la **forma**:
 `2026-13-45` y `9999-99-99` pasan. Además, el servidor no rechaza fechas futuras (`2099-01-01`);
 solo la interfaz lo impide con `max=hoy`.
-**Estado:** arreglo en `fix/date-validation` (día real, desde 2020-01-01, hasta hoy UTC + 1 día de margen).
+**Estado:** arreglado (día real, desde 2020-01-01, hasta hoy UTC + 1 día de margen). **Verificado por API:** `tests/api/weights.dates.test.ts` (bordes de fecha y de peso; un peso futuro rechazado no mueve el peso del perfil).
 **Cómo verificar:** test de API sobre `POST /api/profiles/:id/weights`; incluir que un peso futuro ya no cambia el peso del perfil.
 
 ### HIP-03 · El rango de estadísticas se construye completo antes de comprobar el límite de 366 días
@@ -64,7 +64,7 @@ En `stats/route.ts`, `dateRange(start, end).length > MAX_RANGE_DAYS` genera todo
 rechazar. Como `dateRange` compara fechas como texto, `"10000-01-01" < "9999-12-31"` y el ciclo no se
 detiene en el año 9999. Medición aislada en Node (misma lógica): `2000-01-01 → 9999-12-31` genera
 35.8 millones de elementos en ~23 s. Requiere sesión iniciada.
-**Estado:** arreglo en `fix/date-validation` (el tamaño se calcula por resta, sin construir la lista).
+**Estado:** arreglado (el tamaño se calcula por resta, sin construir la lista). **Verificado por API:** `tests/api/stats.range.test.ts` (2000-01-01 → 9999-12-31 da 400 en menos de 5 s frente a ~23 s antes; 366 días sí, 367 no).
 **Cómo verificar:** test de API local con un rango enorme y medir tiempo de respuesta. **No** probar contra producción.
 
 ### HIP-04 · "Hoy" en el servidor puede diferir del día local del usuario
