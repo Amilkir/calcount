@@ -1,0 +1,23 @@
+{
+  // Config de wrangler SOLO para las pruebas de API (ver tests/README.md).
+  // Es un archivo aparte para no tocar el wrangler.jsonc de producción y para que el
+  // servidor de pruebas NO lea el .dev.vars real (sin RESEND_API_KEY: nunca se envían correos).
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "calcount-test",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "vars": {
+    "EMAIL_FROM": "Calcount Test <no-reply@example.test>",
+    "BETTER_AUTH_URL": "http://localhost:3100",
+    "BETTER_AUTH_SECRET": "secreto-solo-para-pruebas-de-api-32-caracteres-minimo"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "calcount-db-test",
+      // Id local inventado: esta base solo existe en disco, nunca en Cloudflare.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../migrations"
+    }
+  ]
+}
