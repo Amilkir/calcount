@@ -1,6 +1,6 @@
 name: Tests
 
-# Runs type checks, unit tests and API tests on every pull request.
+# Runs type checks, unit, API and E2E tests on every pull request.
 # It does not deploy anything and does not need secrets: the API tests use a local
 # D1 database and a local dev server (see tests/README.md).
 # deploy.yml is separate: it is not gated by this workflow (yet).
@@ -72,5 +72,44 @@ jobs:
         with:
           name: api-server-log
           path: node_modules/.cache/wrangler-test/state/server.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e:
+    name: E2E tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Playwright starts its own next dev server with an isolated local D1 database (port 3200).
+      - name: E2E tests
+        run: npm run test:e2e
+
+      - name: Upload report and server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            playwright-report
+            test-results
+            node_modules/.cache/wrangler-e2e/state/server.log
           if-no-files-found: ignore
           retention-days: 7
