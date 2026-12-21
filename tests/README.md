@@ -1,9 +1,9 @@
 # Tests de Calcount
 
-Pirámide de pruebas del proyecto. Existen las capas **unit** y **API**; E2E y CI completo vienen después.
+Pirámide de pruebas del proyecto. Existen las capas **unit**, **API** y **E2E** (esta última recién empieza).
 
 ```
-        /\        E2E (Playwright)      → pendiente: pocos, flujos críticos
+        /\        E2E (Playwright)      → EN CURSO: alta y acceso; faltan comida, alimentos, hábitos
        /  \       API (Vitest + fetch)  → HECHO: todas las rutas (contenido, validación, autorización)
       /____\      Unit (Vitest)         → HECHO: lógica pura de src/lib
 ```
@@ -18,6 +18,7 @@ npm test               # unit: una pasada
 npm run test:watch     # unit: re-ejecuta al guardar
 npm run test:coverage  # unit: cobertura de src/lib
 npm run test:api       # API: levanta su propio servidor y base de datos (~2 min)
+npm run test:e2e       # E2E: Playwright, escritorio y móvil (~2 min)
 ```
 
 Requisito: `npx prisma generate` al menos una vez (`sports.ts` importa `WorkoutType` del cliente generado,
@@ -105,6 +106,35 @@ Cada dominio tiene su usuario para que ningún archivo dependa de los datos de o
 | `entries.dates.test.ts` | HIP-01: escritura vs. lectura de fechas, sin `DailyLog` basura, B no accede a comidas de C |
 | `stats.range.test.ts` | HIP-03: rango enorme rechazado rápido; 366 sí, 367 no |
 | `smoke.test.ts` | comprueba que la infraestructura funciona (si falla, el problema es el entorno) |
+
+## Capa E2E (Playwright)
+
+Un navegador real recorre la app. Responde si un usuario logra completar su objetivo a través de las pantallas;
+las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre flujos críticos**.
+
+- **Entorno:** `playwright.config.ts` lanza `tests/e2e/support/start-server.ts`, que crea una base D1 local vacía
+  (migraciones + catálogo) y levanta `next dev` en el puerto **3200**, con la salida en
+  `node_modules/.cache/wrangler-e2e/state/server.log`. Sin `RESEND_API_KEY` y en UTC, igual que la capa API.
+  Nunca toca producción.
+- **Proyectos:** `desktop` (Chrome de escritorio) y `mobile` (Pixel 7): la app tiene vistas distintas en móvil.
+  Cada test corre en los dos.
+- **Datos:** cada test crea su propia cuenta (`support/accounts.ts`) y no depende de otros. Los enlaces de
+  verificación se leen del log del servidor.
+- **Rate limit:** el navegador no manda `cf-connecting-ip`; el fixture de `support/fixtures.ts` le da una IP propia a
+  cada test para que no compartan el límite de 3 intentos de login/registro.
+- **Selectores:** por rol y texto visible (`getByRole`, `getByLabel`), no por clases ni testids.
+- **Si falla:** Playwright guarda captura, video y *trace* en `test-results/`. Se abre con
+  `npx playwright show-trace <archivo>.zip`. `npx playwright test --ui` permite depurar paso a paso.
+- **Correr uno solo:** `npx playwright test access.spec.ts --project=desktop`. Desde PowerShell.
+- No correr junto con `test:api`: ambos levantan `next dev` en la misma carpeta.
+
+| Archivo | Cubre |
+|---|---|
+| `onboarding.spec.ts` | alta completa (registro, correo sin verificar, enlace, wizard) y que la meta del wizard coincida con el día; wizard con datos incompletos |
+| `access.spec.ts` | páginas protegidas redirigen al login; errores de login; cuenta sin verificar; sesión activa en /login; cerrar sesión |
+
+**Pendiente:** registrar comida, alimentos propios (incluye nombres repetidos), comidas guardadas, hábitos y peso,
+recuperar contraseña por UI, estadísticas.
 
 ## Técnicas usadas (y dónde verlas)
 

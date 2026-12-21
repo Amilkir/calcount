@@ -15,18 +15,19 @@ const MARKERS: Record<LinkKind, string> = {
 export async function waitForAuthLink(
   kind: LinkKind,
   email: string,
-  timeoutMs = 10_000
+  timeoutMs = 10_000,
+  logPath: string = SERVER_LOG
 ): Promise<string> {
   const pattern = new RegExp(`${MARKERS[kind]} ${email.replace(/\./g, "\\.")}:\\s*(\\S+)`, "g");
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const matches = [...readFileSync(SERVER_LOG, "utf8").matchAll(pattern)];
+    const matches = [...readFileSync(logPath, "utf8").matchAll(pattern)];
     // El último enlace es el más reciente.
     const last = matches.at(-1);
     if (last) return last[1];
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`No apareció el enlace de ${kind} para ${email} en ${SERVER_LOG}.`);
+  throw new Error(`No apareció el enlace de ${kind} para ${email} en ${logPath}.`);
 }
 
 export function tokenFromLink(link: string): string {
