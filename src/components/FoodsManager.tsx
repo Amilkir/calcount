@@ -538,6 +538,7 @@ export default function FoodsManager({ foods }: { foods: Food[] }) {
                           <button
                             type="button"
                             onClick={() => startEdit(food)}
+                            aria-label={`Editar ${food.name}`}
                             className="px-2.5 py-1 text-xs font-semibold text-brand-700 hover:bg-brand-50 rounded-lg transition-colors"
                           >
                             Editar
@@ -545,6 +546,7 @@ export default function FoodsManager({ foods }: { foods: Food[] }) {
                           <button
                             type="button"
                             onClick={() => handleDelete(food.id, food.name)}
+                            aria-label={`Eliminar ${food.name}`}
                             className="px-2.5 py-1 text-xs font-medium text-danger-600 hover:bg-danger-50 rounded-lg transition-colors"
                           >
                             Eliminar
@@ -596,6 +598,7 @@ export default function FoodsManager({ foods }: { foods: Food[] }) {
                               <button
                                 type="button"
                                 onClick={() => startEdit(food)}
+                            aria-label={`Editar ${food.name}`}
                                 className="px-2 py-1 text-xs font-semibold text-brand-700 hover:underline"
                               >
                                 Editar
@@ -604,6 +607,7 @@ export default function FoodsManager({ foods }: { foods: Food[] }) {
                               <button
                                 type="button"
                                 onClick={() => handleDelete(food.id, food.name)}
+                            aria-label={`Eliminar ${food.name}`}
                                 className="px-2 py-1 text-xs font-medium text-danger-600 hover:underline"
                               >
                                 Eliminar
