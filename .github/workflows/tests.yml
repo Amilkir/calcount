@@ -1,7 +1,8 @@
 name: Tests
 
-# Runs type checks and unit tests on every pull request.
-# It does not deploy anything and does not need secrets.
+# Runs type checks, unit tests and API tests on every pull request.
+# It does not deploy anything and does not need secrets: the API tests use a local
+# D1 database and a local dev server (see tests/README.md).
 # deploy.yml is separate: it is not gated by this workflow (yet).
 
 on:
@@ -38,3 +39,38 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+  api:
+    name: API tests
+    runs-on: ubuntu-latest
+    # A hung dev server must not use up the minutes: the suite takes about 2-4 minutes.
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma client
+        run: npx prisma generate
+
+      # Starts its own next dev server and an isolated local D1 database. It never touches production.
+      - name: API tests
+        run: npm run test:api
+
+      # The server output has the verification and reset links the tests read, and any server error.
+      - name: Upload server log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-server-log
+          path: node_modules/.cache/wrangler-test/state/server.log
+          if-no-files-found: ignore
+          retention-days: 7
