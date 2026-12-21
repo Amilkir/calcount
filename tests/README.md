@@ -216,6 +216,10 @@ es redundante y ninguna entrada puede distinguirla.
   consumido del día duplicado, restantes = meta + consumido, registro libre +1 kcal y rótulo del botón de varios alimentos.
   En una ronda anterior (alta y acceso) sobrevivió 1 de 11: el gasto estimado del wizard, porque el objetivo muestra el
   mismo número y un `getByText(...).first()` aceptaba cualquiera de los dos. Se arregló comprobando cada dato en su bloque.
+- **E2E, alimentos propios y comidas** (12 mutantes): 8 detectados a la primera. Sobrevivieron 4, todos corregidos con un test
+  nuevo y re-detectados: botón Guardar cambios al editar un alimento sin validar calorías, calorías por porción de la
+  tarjeta guardada (`*` en vez de `/`; el test solo miraba el formulario), cargar una comida al día con cantidad vacía o 0,
+  y la aclaración de nombres repetidos en la tarjeta de la comida.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 

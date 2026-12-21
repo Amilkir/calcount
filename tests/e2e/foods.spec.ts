@@ -77,6 +77,22 @@ test.describe("alimentos propios", () => {
     await expect(visible(page.getByText("4205 kcal"))).toBeVisible();
   });
 
+  test("al editar, Guardar cambios se deshabilita con calorías vacías o en 0", async ({ page, context }) => {
+    const user = await signIn(context);
+    const created = await createFood(user.api, { calories: 1150 });
+    await openFoods(page);
+
+    await page.getByRole("button", { name: `Editar ${created.name}` }).click();
+    const save = page.getByRole("button", { name: "Guardar cambios" });
+    await expect(save).toBeEnabled();
+    await page.getByLabel(/^Calorías/).fill("");
+    await expect(save).toBeDisabled();
+    await page.getByLabel(/^Calorías/).fill("0");
+    await expect(save).toBeDisabled();
+    await page.getByLabel(/^Calorías/).fill("1175");
+    await expect(save).toBeEnabled();
+  });
+
   test("edita las calorías de un alimento propio", async ({ page, context }) => {
     const user = await signIn(context);
     const created = await createFood(user.api, { calories: 1150 });
