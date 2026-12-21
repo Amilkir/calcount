@@ -187,7 +187,16 @@ es redundante y ninguna entrada puede distinguirla.
 
 ## CI
 
-`.github/workflows/tests.yml` corre tipos (`tsc`) y `npm test` (unit) en cada pull request. **Los tests de API
-no están en CI todavía**: levantan `next dev` y `wrangler`, tardan ~40 s y conviene confirmar su estabilidad
-antes de exigirlos. Tampoco bloquea el despliegue a producción (`deploy.yml` no se tocó): conectar ambos es
-una decisión pendiente.
+`.github/workflows/tests.yml` corre en cada pull request dos jobs en paralelo:
+- **Typecheck and unit tests:** `tsc` y `npm test`.
+- **API tests:** `npm run test:api` (servidor y base D1 locales, sin secretos; ~2 min). Si falla sube `server.log`
+  como artefacto `api-server-log`.
+
+**Para que un check bloquee el merge** hay que marcarlo como obligatorio en GitHub: Settings → Branches → regla de `main`
+→ "Require status checks to pass" → elegir el check (solo aparece después de haber corrido una vez).
+Para quitarlo en una emergencia basta desmarcarlo ahí; no hace falta tocar código.
+
+**Si "API tests" falla:** abrir el job en la pestaña Actions, leer el paso que falló, bajar el artefacto `api-server-log`
+y reproducir en local con `npm run test:api` desde PowerShell.
+
+El despliegue a producción (`deploy.yml`) no depende de estos tests: corre en cada push a `main` y no se tocó.
