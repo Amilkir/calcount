@@ -4,6 +4,7 @@ import { CheckIcon } from "./icons";
 import { useId, useMemo, useRef, useState } from "react";
 import type { Food } from "@/lib/types";
 import { normalizeText, sortByNameEs } from "@/lib/text";
+import { foodDisambiguators } from "@/lib/food-label";
 
 const MAX_RESULTS = 50;
 
@@ -35,6 +36,10 @@ export default function FoodPicker({
   const [active, setActive] = useState(0);
 
   const selected = foods.find((f) => f.id === value) ?? null;
+  const details = useMemo(() => foodDisambiguators(foods), [foods]);
+  const selectedText = selected
+    ? `${selected.icon} ${selected.name}${details.has(selected.id) ? ` (${details.get(selected.id)})` : ""}`
+    : "";
 
   const results = useMemo(() => {
     // Orden alfabético; búsqueda sin distinguir mayúsculas ni tildes ("atun" encuentra "Atún").
@@ -85,10 +90,10 @@ export default function FoodPicker({
         aria-autocomplete="list"
         aria-activedescendant={open && results[active] ? `${listId}-${active}` : undefined}
         autoComplete="off"
-        value={open ? query : selected ? `${selected.icon} ${selected.name}` : ""}
+        value={open ? query : selectedText}
         placeholder={
           open && selected
-            ? `${selected.icon} ${selected.name}`
+            ? selectedText
             : inline
               ? "Buscar alimento..."
               : "Seleccione…"
@@ -151,7 +156,10 @@ export default function FoodPicker({
               <span className="text-lg">{food.icon}</span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-neutral-800">{food.name}</span>
-                <span className="block truncate text-xs text-neutral-500">{food.category}</span>
+                <span className="block truncate text-xs text-neutral-500">
+                  {food.category}
+                  {details.has(food.id) && ` · ${details.get(food.id)}`}
+                </span>
               </span>
               {food.id === value && <CheckIcon className="shrink-0 text-brand-700" />}
             </li>

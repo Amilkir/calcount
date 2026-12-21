@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import type { Food } from "@/lib/types";
 import { suggestPortions, type AutofillOption, type Remaining } from "@/lib/autofill";
 import FoodPicker from "./FoodPicker";
+import { foodDisambiguators } from "@/lib/food-label";
 
 const MAX_FOODS = 6;
 // Elegir 1 equivale a "usar todo lo que queda", así que el desplegable arranca en 2.
@@ -33,6 +34,7 @@ function OptionCard({
   title,
   description,
   option,
+  details,
   remaining,
   notice,
   submitting,
@@ -41,6 +43,7 @@ function OptionCard({
   title: string;
   description: string;
   option: AutofillOption;
+  details: Map<string, string>;
   remaining: Remaining;
   notice: React.ReactNode;
   submitting: boolean;
@@ -60,6 +63,9 @@ function OptionCard({
             <li key={item.food.id} className="flex justify-between gap-2 py-1">
               <span className="text-neutral-700">
                 {item.food.icon} {item.food.name}
+                {details.has(item.food.id) && (
+                  <span className="text-neutral-500"> ({details.get(item.food.id)})</span>
+                )}
                 <span className="font-semibold text-neutral-900">
                   {" "}
                   · {item.quantity} {item.food.servingUnit === "UNIT" ? "u" : "g"}
@@ -99,6 +105,7 @@ export default function AutofillPanel({
   remaining: Remaining;
   onSubmit: (items: { foodId: string; quantity: number }[]) => Promise<void>;
 }) {
+  const details = useMemo(() => foodDisambiguators(foods), [foods]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   // Comidas que quedan en el día (incluida esta). null = usar todo lo que queda.
@@ -206,6 +213,9 @@ export default function AutofillPanel({
                 className="flex items-center gap-1 rounded-full bg-neutral-100 py-1 pl-3 pr-1 text-sm"
               >
                 {food.icon} {food.name}
+                {details.has(food.id) && (
+                  <span className="text-xs text-neutral-500">({details.get(food.id)})</span>
+                )}
                 <button
                   type="button"
                   onClick={() => setSelectedIds((ids) => ids.filter((id) => id !== food.id))}
@@ -232,6 +242,7 @@ export default function AutofillPanel({
       {result && (
         <div className="flex max-h-[45vh] flex-col gap-3 overflow-y-auto">
           <OptionCard
+            details={details}
             title="Opción 1 · Calorías exactas"
             description={
               mealsLeft
@@ -253,6 +264,7 @@ export default function AutofillPanel({
           />
           {result.macros ? (
             <OptionCard
+              details={details}
               title="Opción 2 · Completar macros"
               description={
                 mealsLeft

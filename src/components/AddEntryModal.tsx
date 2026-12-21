@@ -9,6 +9,7 @@ import AutofillPanel from "./AutofillPanel";
 import { useMemo, useState } from "react";
 import type { Food } from "@/lib/types";
 import { SERVING_UNIT_LABELS } from "@/lib/labels";
+import { foodDisambiguators } from "@/lib/food-label";
 import { foodMacrosPerServing, type PredominantMacro } from "@/lib/macros";
 import {
   PORTION_STEP,
@@ -123,6 +124,10 @@ export default function AddEntryModal({
     fat: null,
   });
   const [submitting, setSubmitting] = useState(false);
+
+  const details = useMemo(() => foodDisambiguators(foods), [foods]);
+  const withDetail = (food: { id: string; name: string }) =>
+    details.has(food.id) ? `${food.name} (${details.get(food.id)})` : food.name;
 
   const filtered = useMemo(() => {
     const q = normalizeText(search.trim());
@@ -567,7 +572,7 @@ export default function AddEntryModal({
                           included ? "text-neutral-700" : "text-neutral-400 line-through"
                         }`}
                       >
-                        {item.food.icon} {item.food.name}
+                        {item.food.icon} {withDetail(item.food)}
                       </span>
                       <DecimalInput
                         min={0.1}
@@ -646,7 +651,10 @@ export default function AddEntryModal({
                       <span className="block truncate text-sm font-medium text-neutral-800">
                         {food.name}
                       </span>
-                      <span className="block truncate text-xs text-neutral-400">{food.category}</span>
+                      <span className="block truncate text-xs text-neutral-400">
+                        {food.category}
+                        {details.has(food.id) && ` · ${details.get(food.id)}`}
+                      </span>
                     </span>
                     {inPlate ? (
                       <CheckIcon className="shrink-0 text-lagoon-700" />
@@ -671,7 +679,7 @@ export default function AddEntryModal({
                   {plateRows.map((row) => (
                     <li key={row.foodId} className="flex items-center gap-2 py-2">
                       <span className="min-w-0 flex-1 truncate text-neutral-800">
-                        {row.food.icon} {row.food.name}
+                        {row.food.icon} {withDetail(row.food)}
                       </span>
                       <DecimalInput
                         min={row.food.servingUnit === "UNIT" ? 0.5 : 1}

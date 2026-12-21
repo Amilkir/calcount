@@ -5,6 +5,7 @@ import { CloseIcon } from "./icons";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { Food } from "@/lib/types";
+import { foodDisambiguators } from "@/lib/food-label";
 import {
   DEFAULT_MEAL_ICON,
   MAX_COOKED_WEIGHT,
@@ -74,6 +75,7 @@ export default function MealsManager({
   const [error, setError] = useState<string | null>(null);
 
   const foodsById = useMemo(() => new Map(foods.map((f) => [f.id, f])), [foods]);
+  const details = useMemo(() => foodDisambiguators(foods), [foods]);
 
   const incomplete =
     form != null &&
@@ -426,6 +428,9 @@ export default function MealsManager({
                   <li key={item.id} className="flex justify-between gap-2 py-1 text-xs sm:text-sm">
                     <span className="text-neutral-700 truncate">
                       {item.food.icon} {item.food.name}
+                      {details.has(item.food.id) && (
+                        <span className="text-neutral-500"> ({details.get(item.food.id)})</span>
+                      )}
                       <span className="text-neutral-500"> · {formatQuantity(item.food, item.quantity)}</span>
                     </span>
                     <span className="shrink-0 whitespace-nowrap text-neutral-500">
