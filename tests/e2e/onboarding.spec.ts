@@ -45,7 +45,12 @@ test("un usuario nuevo se registra, verifica su correo, calcula sus calorías y 
     await page.getByRole("button", { name: "Calcular mis calorías" }).click();
 
     await expect(page.getByRole("heading", { name: "¡Fantástico, Ana!" })).toBeVisible();
-    await expect(page.getByText(`${EXPECTED_KCAL} kcal/día`).first()).toBeVisible();
+    // Cada dato en su propio bloque: el gasto y el objetivo muestran el mismo número y un getByText
+    // suelto aceptaría uno por el otro.
+    await expect(page.getByText("Gasto total estimado", { exact: true }).locator("..")).toContainText(`${EXPECTED_KCAL} kcal/día`);
+    await expect(page.getByText("Objetivo por defecto", { exact: true }).locator("..")).toContainText(
+      `Mantenimiento · ${EXPECTED_KCAL} kcal/día`
+    );
   });
 
   await test.step("el día arranca con la misma meta que calculó el wizard", async () => {
