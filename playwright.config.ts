@@ -14,6 +14,8 @@ export default defineConfig({
   use: {
     baseURL: BASE_URL,
     locale: "es",
+    // El servidor corre en UTC: el navegador usa el mismo "hoy" para no cruzar el día de medianoche.
+    timezoneId: "UTC",
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

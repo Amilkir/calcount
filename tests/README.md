@@ -3,7 +3,7 @@
 Pirámide de pruebas del proyecto. Existen las capas **unit**, **API** y **E2E** (esta última recién empieza).
 
 ```
-        /\        E2E (Playwright)      → EN CURSO: alta y acceso; faltan comida, alimentos, hábitos
+        /\        E2E (Playwright)      → EN CURSO: alta, acceso y registrar comida; faltan alimentos, comidas, hábitos
        /  \       API (Vitest + fetch)  → HECHO: todas las rutas (contenido, validación, autorización)
       /____\      Unit (Vitest)         → HECHO: lógica pura de src/lib
 ```
@@ -120,6 +120,10 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
   Cada test corre en los dos.
 - **Datos:** cada test crea su propia cuenta (`support/accounts.ts`) y no depende de otros. Los enlaces de
   verificación se leen del log del servidor.
+- **Sesión sin pasar por el login de la pantalla** (`support/session.ts`, `signIn`): cuenta verificada, perfil y
+  alimentos se crean por API y la cookie se carga en el navegador. La UI solo se usa para lo que se prueba; el login
+  visual ya lo cubre `access.spec.ts`. Los alimentos de prueba son propios de cada test, no del catálogo sembrado.
+- **Zona horaria:** el navegador corre en UTC, igual que el servidor, para que "hoy" sea el mismo día.
 - **Rate limit:** el navegador no manda `cf-connecting-ip`; el fixture de `support/fixtures.ts` le da una IP propia a
   cada test para que no compartan el límite de 3 intentos de login/registro.
 - **Selectores:** por rol y texto visible (`getByRole`, `getByLabel`), no por clases ni testids.
@@ -131,9 +135,10 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
 | Archivo | Cubre |
 |---|---|
 | `onboarding.spec.ts` | alta completa (registro, correo sin verificar, enlace, wizard) y que la meta del wizard coincida con el día; wizard con datos incompletos |
+| `register-food.spec.ts` | agregar un alimento por gramos (200 g × 130 kcal/100 g = 260), varios a la vez (gramos y unidades), registro libre, cantidad vacía, búsqueda sin resultados; editar, cancelar y eliminar; el resumen del día y la persistencia tras recargar |
 | `access.spec.ts` | páginas protegidas redirigen al login; errores de login; cuenta sin verificar; sesión activa en /login; cerrar sesión |
 
-**Pendiente:** registrar comida, alimentos propios (incluye nombres repetidos), comidas guardadas, hábitos y peso,
+**Pendiente:** alimentos propios (incluye nombres repetidos), comidas guardadas, hábitos y peso,
 recuperar contraseña por UI, estadísticas.
 
 ## Técnicas usadas (y dónde verlas)
@@ -201,6 +206,12 @@ es redundante y ninguna entrada puede distinguirla.
 | peso del perfil tomado del registro más antiguo | 2 |
 | edad máxima 120 → 121 | 1 |
 | nombre de perfil máximo 50 → 51 | 1 |
+
+- **E2E, interfaz** (el flujo de registrar comida, 10 mutantes, todos detectados): cálculo por 100 g sin dividir, botón
+  Agregar habilitado sin cantidad, búsqueda que acepta todo, eliminar y editar que no hacen nada, total del momento +1,
+  consumido del día duplicado, restantes = meta + consumido, registro libre +1 kcal y rótulo del botón de varios alimentos.
+  En una ronda anterior (alta y acceso) sobrevivió 1 de 11: el gasto estimado del wizard, porque el objetivo muestra el
+  mismo número y un `getByText(...).first()` aceptaba cualquiera de los dos. Se arregló comprobando cada dato en su bloque.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
