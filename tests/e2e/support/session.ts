@@ -83,3 +83,17 @@ export async function createFood(api: Api, spec: FoodSpec) {
   if (res.status !== 201) throw new Error(`No se pudo crear el alimento: ${res.status} ${JSON.stringify(res.body)}`);
   return res.body;
 }
+
+export async function createMeal(
+  api: Api,
+  items: { foodId: string; quantity: number }[],
+  extra: { name?: string; servings?: number; cookedWeight?: number } = {}
+) {
+  const res = await api<{ id: string; name: string }>("POST", "/api/meals", {
+    name: uniqueName("Comida"),
+    items,
+    ...extra,
+  });
+  if (res.status !== 201) throw new Error(`No se pudo crear la comida: ${res.status} ${JSON.stringify(res.body)}`);
+  return res.body;
+}

@@ -443,6 +443,7 @@ export default function MealsManager({
                 <button
                   type="button"
                   onClick={() => startEdit(meal)}
+                  aria-label={`Editar ${meal.name}`}
                   className="p-1 text-xs font-semibold text-brand-700 hover:underline"
                 >
                   Editar
@@ -450,6 +451,7 @@ export default function MealsManager({
                 <button
                   type="button"
                   onClick={() => handleDelete(meal)}
+                  aria-label={`Eliminar ${meal.name}`}
                   className="p-1 text-xs font-medium text-danger-600 hover:underline"
                 >
                   Eliminar
