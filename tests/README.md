@@ -235,6 +235,11 @@ es redundante y ninguna entrada puede distinguirla.
   estrictos: máximo de 366 días (no había test sobre el límite), cifras de las tarjetas (un `toContainText("1")` coincidía con
   "(±10 %)" y "2333" con "2333,33"; ahora se compara la cifra exacta), orden de las filas y de los registros de peso,
   el valor "esperado" del peso (solo se miraba la balanza) y el borrado sin confirmar (ahora se comprueba contra la API).
+- **Unit, meals / sports / autofill** (62 mutantes): 55 detectados a la primera. Sobrevivieron 7, todos en `autofill.ts`: macros
+  superados tratados como pendientes, grasa a 8 kcal/g, solo 3 barridos del solver, ítems con cantidad 0, ancla de unidades,
+  y las dos variantes del ajuste final de calorías. Cinco se cerraron con tests nuevos de precisión (macros ±2 g, calorías a ±1
+  kcal, proporción de macros, combinación entera con unidades). Los otros dos (`floor` en vez de `round` y quitar el ajuste final)
+  quedan documentados como equivalentes: la búsqueda local de ±1 paso que corre antes llega al mismo resultado en los casos probados.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 

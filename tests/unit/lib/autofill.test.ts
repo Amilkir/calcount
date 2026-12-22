@@ -163,3 +163,61 @@ describe("suggestPortions: varios alimentos", () => {
     expect(totalKcal(result.exact)).toBeLessThanOrEqual(maxPossible + 1e-6);
   });
 });
+
+describe("suggestPortions: precisión", () => {
+  const rice = food({ calories: 130, carbs: 28, protein: 3, fat: 0.3 });
+  const chicken = food({ calories: 165, protein: 31, carbs: 0, fat: 3.6 });
+
+  // Hasta 1032 kcal alcanzan los topes (350 g de cada uno). El paso más fino son 1,3 kcal (1 g de arroz): el ajuste final deja la diferencia en media paso o menos.
+  it.each([333, 777, 900, 1000])("la opción exacta de %i kcal queda a 1 kcal o menos", (kcal) => {
+    const result = suggestPortions([rice, chicken], left(kcal, 30, 80, 10))!;
+    expect(Math.abs(totalKcal(result.exact) - kcal)).toBeLessThanOrEqual(1);
+  });
+
+  it("los macros ya superados cuentan como 0: dan la misma propuesta que con 0 pendiente", () => {
+    const foods = [rice, chicken];
+    expect(suggestPortions(foods, left(500, -50, 40, 10))).toEqual(suggestPortions(foods, left(500, 0, 40, 10)));
+  });
+
+  // Alimentos "puros" por 100 g: proteína (400 kcal, 100 g de P), carbohidrato (400 kcal, 100 g de C) y grasa (900 kcal, 100 g de G).
+  const pure = [
+    food({ calories: 400, protein: 100, carbs: 0, fat: 0 }),
+    food({ calories: 400, protein: 0, carbs: 100, fat: 0 }),
+    food({ calories: 900, protein: 0, carbs: 0, fat: 100 }),
+  ];
+
+  it("la opción por macros llega a los gramos pedidos (±2 g): 40 g de P, 100 g de C y 20 g de G", () => {
+    const result = suggestPortions(pure, left(1000, 40, 100, 20))!;
+    expect(result.macros!.totals.protein).toBeCloseTo(40, 0);
+    expect(Math.abs(result.macros!.totals.protein - 40)).toBeLessThanOrEqual(2);
+    expect(Math.abs(result.macros!.totals.carbs - 100)).toBeLessThanOrEqual(2);
+    expect(Math.abs(result.macros!.totals.fat - 20)).toBeLessThanOrEqual(2);
+  });
+
+  it("reparte las calorías en la proporción de macros que quedan: 50 g de G y 137,5 g de C para 1000 kcal", () => {
+    // 50 g de grasa = 450 kcal y 137,5 g de carbohidrato = 550 kcal.
+    const result = suggestPortions([pure[1], pure[2]], left(1000, 0, 137.5, 50))!;
+    const quantity = (f: Food) => result.exact.items.find((i) => i.food === f)?.quantity ?? 0;
+
+    expect(Math.abs(quantity(pure[2]) - 50)).toBeLessThanOrEqual(1);
+    expect(Math.abs(quantity(pure[1]) - 137.5)).toBeLessThanOrEqual(1.5);
+  });
+
+  it("no incluye alimentos que no hacen falta (cantidad 0 no aparece)", () => {
+    // Solo falta proteína: el alimento de carbohidratos no se propone.
+    const result = suggestPortions([pure[0], pure[1]], left(400, 100, 0, 0))!;
+    expect(result.exact.items.map((i) => i.food)).toEqual([pure[0]]);
+    expect(result.exact.items[0].quantity).toBe(100);
+  });
+
+  it("con alimentos por unidad usa la combinación entera que cierra: 340 kcal = 2 huevos (70) + 2 yogures (100)", () => {
+    const egg = food({ servingUnit: "UNIT", calories: 70 });
+    const yogurt = food({ servingUnit: "UNIT", calories: 100 });
+    const result = suggestPortions([egg, yogurt], left(340))!;
+
+    expect(result.exact.items.map((i) => [i.food, i.quantity])).toEqual([
+      [egg, 2],
+      [yogurt, 2],
+    ]);
+  });
+});
