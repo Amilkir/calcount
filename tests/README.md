@@ -222,6 +222,10 @@ es redundante y ninguna entrada puede distinguirla.
   nuevo y re-detectados: botón Guardar cambios al editar un alimento sin validar calorías, calorías por porción de la
   tarjeta guardada (`*` en vez de `/`; el test solo miraba el formulario), cargar una comida al día con cantidad vacía o 0,
   y la aclaración de nombres repetidos en la tarjeta de la comida.
+- **E2E, hábitos y peso** (22 mutantes): 18 detectados a la primera. Sobrevivieron 4: el botón de quitar toma de suplementos
+  habilitado en 0 (se cerró con un test) y tres que no cambian el resultado final porque el servidor manda: las kcal de un
+  deporte (marcar con 0 o no recalcular al cambiar minutos) y minutos 0 en el campo, que el servidor recalcula o rechaza antes
+  de que se vea. Se dejan documentados como equivalentes; la regla está cubierta en los tests de API.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 

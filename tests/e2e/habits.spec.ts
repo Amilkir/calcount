@@ -81,6 +81,7 @@ test.describe("suplementos", () => {
     await expect(sup).toContainText("Faltan 3 tomas");
     await expect(sup).toContainText("Faltan 2 tomas"); // la creatina, 2 tomas al día
     await expect(sup.getByRole("group", { name: "Creatina" })).toContainText("0/2");
+    await expect(sup.getByRole("button", { name: "Quitar una toma de Creatina" })).toBeDisabled();
 
     await sup.getByRole("button", { name: "Marcar una toma de Creatina" }).click();
     await expect(sup.getByRole("group", { name: "Creatina" })).toContainText("1/2");
@@ -161,9 +162,11 @@ test.describe("entrenamiento y deportes", () => {
     await sports.getByRole("checkbox", { name: "Fútbol" }).check();
 
     const minutes = sports.getByLabel("Minutos de Fútbol");
-    await minutes.fill("");
-    await minutes.press("Enter");
-    await expect(minutes).toHaveValue("60");
+    for (const invalid of ["", "0"]) {
+      await minutes.fill(invalid);
+      await minutes.press("Enter");
+      await expect(minutes).toHaveValue("60");
+    }
     await expect(sports).toContainText("+479 kcal a tu meta");
   });
 
