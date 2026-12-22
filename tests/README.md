@@ -238,13 +238,13 @@ es redundante y ninguna entrada puede distinguirla.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
-`stats-calc.ts`, `sports.ts`, `profile-input.ts`, `supplements.ts`, `daily-log.ts`, `text.ts`,
-`autofill.ts`, `meals.ts`, `profile-form.ts`.
+`stats-calc.ts`, `profile-input.ts`, `supplements.ts`, `daily-log.ts`, `text.ts`, `profile-form.ts`.
+Ya tienen test: `meals.ts` (porciones, gramos cocidos, totales, validación), `sports.ts` (kcal por MET y objetivo, planes, lectura
+de datos guardados) y `autofill.ts` (por propiedades: cantidades enteras, topes, calorías exactas; es un optimizador numérico).
 
 ## Pendiente en la capa API
 
 - HIP-04 (zona horaria): prioridad baja, requiere simular el reloj del servidor.
-- Interfaz: distinguir en las listas los alimentos con el mismo nombre (la API ya los permite).
 - Posible hallazgo sin verificar: en `POST /api/entries` con `foods`, `snapshotDay` se ejecuta **antes** de
   validar la lista, así que un 400 por lista inválida puede dejar ya guardado el registro de metas del día.
 - `ECONNRESET` aislado visto una vez en el arranque global (no se repitió): vigilar si reaparece.
