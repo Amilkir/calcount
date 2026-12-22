@@ -32,6 +32,9 @@ async function seedMeals(user: SignedIn) {
 const tile = (page: Page, label: string): Locator =>
   page.getByText(label, { exact: true }).locator("xpath=..");
 
+/** Solo la cifra grande de la tarjeta (sin la etiqueta ni el detalle). */
+const value = (page: Page, label: string): Locator => tile(page, label).locator("span").nth(1);
+
 const row = (page: Page, date: string): Locator =>
   page.locator("tr", { has: page.locator(`a[href$="?date=${date}"]`) });
 
@@ -48,13 +51,13 @@ test.describe("resumen y rangos", () => {
     await seedMeals(user);
     await openStats(page);
 
-    await expect(tile(page, "Días registrados")).toContainText("3");
+    await expect(value(page, "Días registrados")).toHaveText("3");
     await expect(tile(page, "Días registrados")).toContainText("de 7 en el rango");
-    await expect(tile(page, "Días en meta")).toContainText("1");
+    await expect(value(page, "Días en meta")).toHaveText("1");
     await expect(tile(page, "Días en meta")).toContainText("de 3 registrados (±10 %)");
-    await expect(tile(page, "Promedio diario")).toContainText("2333");
+    await expect(value(page, "Promedio diario")).toHaveText("2333");
     await expect(tile(page, "Promedio diario")).toContainText("meta promedio 2099");
-    await expect(tile(page, "Balance promedio")).toContainText("+234");
+    await expect(value(page, "Balance promedio")).toHaveText("+234");
     await expect(tile(page, "Balance promedio")).toContainText("por encima de tu meta");
   });
 
@@ -100,6 +103,20 @@ test.describe("resumen y rangos", () => {
     await page.getByLabel("Hasta").fill(daysAgo(5));
     await expect(page.getByText("Elige un rango válido de hasta 366 días.")).toBeVisible();
   });
+
+  test("el rango admite hasta 366 días y rechaza más", async ({ page, context }) => {
+    await signIn(context);
+    await openStats(page);
+    await page.getByRole("button", { name: "Personalizado" }).click();
+
+    await page.getByLabel("Desde").fill(daysAgo(365));
+    await page.getByLabel("Hasta").fill(daysAgo(0));
+    await expect(tile(page, "Días registrados")).toContainText("de 366 en el rango", { timeout: 45_000 }); // 366 días tarda más en calcularse en dev
+    await expect(page.getByText("Elige un rango válido")).toHaveCount(0);
+
+    await page.getByLabel("Desde").fill(daysAgo(366));
+    await expect(page.getByText("Elige un rango válido de hasta 366 días.")).toBeVisible();
+  });
 });
 
 test.describe("detalle por día", () => {
@@ -115,6 +132,12 @@ test.describe("detalle por día", () => {
     await expect(row(page, daysAgo(2))).toContainText("−1099 (Por debajo)");
     await expect(row(page, daysAgo(3))).toContainText("+1901 (Por encima)");
     await expect(row(page, daysAgo(4))).toContainText("Sin registro");
+
+    // Del día más reciente al más antiguo del rango.
+    const rows = page.locator("details table tbody tr");
+    await expect(rows).toHaveCount(7);
+    await expect(rows.first().locator("a")).toHaveAttribute("href", new RegExp(`date=${daysAgo(0)}$`));
+    await expect(rows.last().locator("a")).toHaveAttribute("href", new RegExp(`date=${daysAgo(6)}$`));
   });
 
   test("Editar lleva al día elegido con lo que se registró", async ({ page, context }) => {
@@ -191,6 +214,8 @@ test.describe("evolución del peso", () => {
     await toggle.check({ force: true });
     await expect(page.getByRole("img", { name: "Evolución del peso" })).toBeVisible();
     await expect(page.getByText(/Balanza:\s*−2,0 kg/)).toBeVisible();
+    // Esperado: (4000 − 2099) + (1000 − 2099) = 802 kcal ÷ 7700 ≈ +0,1 kg; distinto de lo que marca la balanza.
+    await expect(page.getByText(/Según lo registrado:\s*\+0,1 kg/)).toBeVisible();
 
     await page.reload();
     await expect(page.getByRole("switch", { name: "Mostrar" })).toBeChecked();
@@ -213,14 +238,23 @@ test.describe("evolución del peso", () => {
     await openStats(page);
 
     await page.getByText("Ver registros (2)").click();
+    // El más reciente va primero.
+    const items = page.locator("details", { hasText: "Ver registros" }).locator("li");
+    await expect(items.first()).toContainText("80,0 kg");
+    await expect(items.last()).toContainText("82,0 kg");
+
+    const stored = async () =>
+      (await user.api<{ logs: unknown[] }>("GET", `/api/profiles/${user.profileId}/weights`)).body.logs.length;
+
     page.once("dialog", (d) => d.dismiss());
     await page.getByRole("button", { name: "Eliminar" }).first().click();
+    await page.waitForTimeout(500); // margen para detectar un borrado que no debía ocurrir
+    expect(await stored()).toBe(2);
     await expect(page.getByText("Ver registros (2)")).toBeVisible();
 
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Eliminar" }).first().click();
     await expect(page.getByText("Ver registros (1)")).toBeVisible();
-    const left = await user.api<{ logs: { weightKg: number }[] }>("GET", `/api/profiles/${user.profileId}/weights`);
-    expect(left.body.logs).toHaveLength(1);
+    expect(await stored()).toBe(1);
   });
 });
