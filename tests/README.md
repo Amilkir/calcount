@@ -1,9 +1,9 @@
 # Tests de Calcount
 
-Pirámide de pruebas del proyecto. Existen las capas **unit**, **API** y **E2E** (esta última recién empieza).
+Pirámide de pruebas del proyecto. Existen las capas **unit**, **API** y **E2E** (las tres completas).
 
 ```
-        /\        E2E (Playwright)      → EN CURSO: alta, acceso y registrar comida; faltan alimentos, comidas, hábitos
+        /\        E2E (Playwright)      → HECHO: alta, acceso, alimentos, comidas, hábitos, peso, contraseña y estadísticas
        /  \       API (Vitest + fetch)  → HECHO: todas las rutas (contenido, validación, autorización)
       /____\      Unit (Vitest)         → HECHO: lógica pura de src/lib
 ```
@@ -142,9 +142,10 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
 | `habits.spec.ts` | hidratación (sumar/restar, segmentos, meta alcanzada), suplementos con varias tomas, entrenamiento y deportes (kcal a mano: fútbol 60 min = +479, musculación = +319, ajuste de minutos, minutos inválidos), todo persistido tras recargar |
 | `weight.spec.ts` | registrar peso, reemplazo el mismo día, el peso nuevo mueve la meta de calorías (2219) y de agua, rango 20–400 |
 | `password-reset.spec.ts` | recuperar contraseña por la interfaz: pedir enlace (leído del log del servidor), cambiar y entrar con la nueva (la vieja deja de servir), correo inexistente con el mismo aviso, enlace de un solo uso, contraseña corta, token ausente o inventado |
+| `stats.spec.ts` | estadísticas con tres días sembrados por API (2000/1000/4000 kcal): los cuatro indicadores, rangos de 7/28 días y personalizado (incluido el inválido), detalle por día con su estado, enlace Editar, calorías por comida, hábitos y evolución del peso (activar, recordar, eliminar registros) |
 | `access.spec.ts` | páginas protegidas redirigen al login; errores de login; cuenta sin verificar; sesión activa en /login; cerrar sesión |
 
-**Pendiente:** estadísticas.
+**Pendiente:** nada previsto; los gráficos SVG se verifican por su texto, no por su forma.
 
 Único cambio en `src/` para esta capa: `aria-label` en los botones Editar/Eliminar de `FoodsManager` y `MealsManager` (sin `data-testid`).
 
