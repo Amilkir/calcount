@@ -231,6 +231,10 @@ es redundante y ninguna entrada puede distinguirla.
 - **E2E, recuperar contraseña** (11 mutantes): 8 detectados a la primera. Sobrevivieron 3, todos cerrados con tests nuevos: correo
   no obligatorio al pedir el enlace, mínimo de 8 caracteres solo validado por el servidor (ahora se exige que lo frene el
   navegador antes) y un enlace con `error` que igual mostraba el formulario si traía token.
+- **E2E, estadísticas** (19 mutantes): 12 detectados a la primera. Sobrevivieron 7, todos cerrados con tests nuevos o más
+  estrictos: máximo de 366 días (no había test sobre el límite), cifras de las tarjetas (un `toContainText("1")` coincidía con
+  "(±10 %)" y "2333" con "2333,33"; ahora se compara la cifra exacta), orden de las filas y de los registros de peso,
+  el valor "esperado" del peso (solo se miraba la balanza) y el borrado sin confirmar (ahora se comprueba contra la API).
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
