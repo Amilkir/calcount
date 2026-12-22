@@ -139,9 +139,11 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
 | `foods.spec.ts` | alimentos propios: crear y persistir, guardar deshabilitado sin nombre/calorías, alimento idéntico rechazado, mismo nombre con otras calorías permitido, editar (y editar a un duplicado), eliminar con confirmación, el catálogo global no tiene Editar/Eliminar |
 | `same-name-foods.spec.ts` | nombres repetidos al registrar: se distinguen por porción, calorías y macros, se suma el alimento elegido |
 | `meals.spec.ts` | comidas guardadas: crear, validaciones, por porciones, editar, eliminar sin alterar días ya registrados, cargar al día (con alimentos excluidos y cantidades cambiadas), registrar por porciones |
+| `habits.spec.ts` | hidratación (sumar/restar, segmentos, meta alcanzada), suplementos con varias tomas, entrenamiento y deportes (kcal a mano: fútbol 60 min = +479, musculación = +319, ajuste de minutos, minutos inválidos), todo persistido tras recargar |
+| `weight.spec.ts` | registrar peso, reemplazo el mismo día, el peso nuevo mueve la meta de calorías (2219) y de agua, rango 20–400 |
 | `access.spec.ts` | páginas protegidas redirigen al login; errores de login; cuenta sin verificar; sesión activa en /login; cerrar sesión |
 
-**Pendiente:** hábitos y peso, recuperar contraseña por UI, estadísticas.
+**Pendiente:** recuperar contraseña por UI, estadísticas.
 
 Único cambio en `src/` para esta capa: `aria-label` en los botones Editar/Eliminar de `FoodsManager` y `MealsManager` (sin `data-testid`).
 
