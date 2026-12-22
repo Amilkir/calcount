@@ -72,9 +72,13 @@ test.describe("recuperar contraseña", () => {
     await requestReset(page, account.email);
     await page.goto(await resetLink(account.email));
 
-    await page.getByLabel("Nueva contraseña").fill("corta");
+    const password = page.getByLabel("Nueva contraseña");
+    await password.fill("corta");
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
     await expect(page).toHaveURL(/\/reset-password\?token=/);
+    // Lo frena el navegador antes de llamar al servidor.
+    expect(await password.evaluate((el) => (el as HTMLInputElement).validationMessage)).not.toBe("");
+    await expect(page.getByText("La contraseña debe tener al menos 8 caracteres.")).toHaveCount(0);
 
     await page.getByLabel("Nueva contraseña").fill(NEW_PASSWORD);
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
@@ -90,6 +94,20 @@ test.describe("recuperar contraseña", () => {
     await page.getByRole("button", { name: "Cambiar contraseña" }).click();
     await expect(page.getByText("El enlace no es válido o ya venció. Solicita uno nuevo.")).toBeVisible();
     await expect(page).toHaveURL(/\/reset-password/);
+  });
+
+  test("el correo es obligatorio para pedir el enlace", async ({ page }) => {
+    await page.goto("/forgot-password");
+    await page.getByRole("button", { name: "Enviar enlace" }).click();
+
+    expect(await page.getByLabel("Correo").evaluate((el) => (el as HTMLInputElement).validationMessage)).not.toBe("");
+    await expect(page.getByText(/Si existe una cuenta/)).toHaveCount(0);
+  });
+
+  test("un enlace con error no muestra el formulario aunque traiga token", async ({ page }) => {
+    await page.goto("/reset-password?token=abc&error=INVALID_TOKEN");
+    await expect(page.getByText(INVALID_LINK)).toBeVisible();
+    await expect(page.getByLabel("Nueva contraseña")).toHaveCount(0);
   });
 
   test("Volver a iniciar sesión lleva al login", async ({ page }) => {

@@ -228,6 +228,9 @@ es redundante y ninguna entrada puede distinguirla.
   habilitado en 0 (se cerró con un test) y tres que no cambian el resultado final porque el servidor manda: las kcal de un
   deporte (marcar con 0 o no recalcular al cambiar minutos) y minutos 0 en el campo, que el servidor recalcula o rechaza antes
   de que se vea. Se dejan documentados como equivalentes; la regla está cubierta en los tests de API.
+- **E2E, recuperar contraseña** (11 mutantes): 8 detectados a la primera. Sobrevivieron 3, todos cerrados con tests nuevos: correo
+  no obligatorio al pedir el enlace, mínimo de 8 caracteres solo validado por el servidor (ahora se exige que lo frene el
+  navegador antes) y un enlace con `error` que igual mostraba el formulario si traía token.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
