@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/fixtures";
-import { createFood, createMeal, signIn, type SignedIn } from "./support/session";
+import { createFood, createMeal, signIn, uniqueName, type SignedIn } from "./support/session";
 
 // Alimento A: 130 kcal por 100 g. Alimento B: 70 kcal por unidad.
 // Comida base: 200 g de A (260 kcal) + 3 unidades de B (210 kcal) = 470 kcal.
@@ -84,6 +84,9 @@ test.describe("crear y administrar comidas guardadas", () => {
     await expect(page.getByText(/150\s*kcal\s*por porción/)).toBeVisible();
     await page.getByRole("button", { name: "Guardar comida" }).click();
     await expect(page.getByText("Rinde 4 porciones")).toBeVisible();
+    // La tarjeta guardada también calcula por porción (600 / 4), no solo el formulario.
+    await expect(page.getByText(/150\s*kcal\s*por porción/)).toBeVisible();
+    await expect(page.getByText(/2400\s*kcal\s*por porción/)).toHaveCount(0);
   });
 
   test("edita las cantidades de una comida y el total se actualiza", async ({ page, context }) => {
@@ -176,6 +179,48 @@ test.describe("cargar una comida guardada al día", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText(meal.name).first()).toBeVisible();
     await expect(page.getByText(/Consumido:\s*300\s*kcal/)).toBeVisible();
+  });
+
+  test("no deja cargar una comida con una cantidad vacía o en 0", async ({ page, context }) => {
+    const { user, rice, egg } = await setup(context);
+    const meal = await createMeal(user.api, [{ foodId: rice.id, quantity: 200 }, { foodId: egg.id, quantity: 3 }]);
+
+    const dialog = await openMealPanel(page, user);
+    await dialog.getByRole("button", { name: new RegExp(meal.name) }).click();
+    const add = dialog.getByRole("button", { name: /^Agregar/ });
+    await expect(add).toBeEnabled();
+    await dialog.getByLabel(`Cantidad de ${rice.name}`).fill("");
+    await expect(add).toBeDisabled();
+    await dialog.getByLabel(`Cantidad de ${rice.name}`).fill("0");
+    await expect(add).toBeDisabled();
+    await dialog.getByLabel(`Cantidad de ${rice.name}`).fill("200");
+    await expect(add).toBeEnabled();
+  });
+
+  test("al armar una comida, alimentos con el mismo nombre se distinguen en el selector", async ({ page, context }) => {
+    const user = await signIn(context);
+    const name = uniqueName("Arroz");
+    await createFood(user.api, { name, calories: 130 });
+    await createFood(user.api, { name, calories: 4140 });
+    await openMealsTab(page, 0);
+
+    await page.getByRole("button", { name: "+ Nueva comida" }).click();
+    await page.getByRole("combobox", { name: "Alimento 1" }).click();
+    await page.getByRole("combobox", { name: "Alimento 1" }).fill(name);
+    await expect(page.getByRole("option", { name: new RegExp(name) })).toHaveCount(2);
+    await expect(page.getByRole("option", { name: /130 kcal/ })).toHaveCount(1);
+    await expect(page.getByRole("option", { name: /4140 kcal/ })).toHaveCount(1);
+  });
+
+  test("la tarjeta de la comida aclara qué alimento es cuando hay nombres repetidos", async ({ page, context }) => {
+    const user = await signIn(context);
+    const name = uniqueName("Arroz");
+    await createFood(user.api, { name, calories: 130 });
+    const other = await createFood(user.api, { name, calories: 4140 });
+    await createMeal(user.api, [{ foodId: other.id, quantity: 100 }]);
+    await openMealsTab(page, 1);
+
+    await expect(page.getByText(/\(4140 kcal por 100 g\)/).filter({ visible: true })).toHaveCount(1);
   });
 
   test("las porciones deben ser enteras o medias", async ({ page, context }) => {
