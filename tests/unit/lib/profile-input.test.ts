@@ -126,8 +126,9 @@ describe("campos numéricos", () => {
   for (const [field, label, min, max, integer, step, nullable] of NUMBERS) {
     describe(`${field} (${min} a ${max})`, () => {
       const msg = `${label} inválido.`;
-      const below = integer ? min - 1 : Math.round((min - 0.01) * 100) / 100;
-      const above = integer ? max + 1 : Math.round((max + 0.01) * 100) / 100;
+      // Fuera del rango por la mínima distancia posible (con múltiplos, el siguiente válido)
+      const below = step != null ? min - step : integer ? min - 1 : Math.round((min - 0.01) * 100) / 100;
+      const above = step != null ? max + step : integer ? max + 1 : Math.round((max + 0.01) * 100) / 100;
 
       it("acepta el mínimo y el máximo", () => {
         expect(data(update({ [field]: min }))).toEqual({ [field]: min });
