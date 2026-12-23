@@ -243,8 +243,8 @@ es redundante y ninguna entrada puede distinguirla.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
-`stats-calc.ts`, `profile-input.ts`, `supplements.ts`, `daily-log.ts`, `text.ts`, `profile-form.ts`.
-Ya tienen test: `meals.ts` (porciones, gramos cocidos, totales, validación), `sports.ts` (kcal por MET y objetivo, planes, lectura
+`profile-input.ts`, `text.ts`, `profile-form.ts`.
+Ya tienen test: `stats-calc.ts` (resumen, estados, exceso, tendencia de peso, formatos), `daily-log.ts` y `supplements.ts`, `meals.ts` (porciones, gramos cocidos, totales, validación), `sports.ts` (kcal por MET y objetivo, planes, lectura
 de datos guardados) y `autofill.ts` (por propiedades: cantidades enteras, topes, calorías exactas; es un optimizador numérico).
 
 ## Pendiente en la capa API
