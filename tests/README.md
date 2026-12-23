@@ -36,9 +36,11 @@ tests/
   unit/helpers/    tests de los propios helpers de prueba
   helpers/         factories.ts (datos de prueba), pairwise.ts (generador all-pairs)
   api/             pruebas de API contra un servidor real (ver más abajo)
-  KNOWN-LIMITATIONS.md   hallazgos y limitaciones (LIM-xx confirmadas, HIP-xx por verificar)
+  e2e/             specs de Playwright y su soporte (support/)
+  KNOWN-LIMITATIONS.md   hallazgos y limitaciones (LIM-xx confirmadas, HIP-xx hallazgos de la capa API)
 vitest.config.mts       unit: alias @ → src, include tests/unit/**, TZ fijada
 vitest.api.config.mts   API: include tests/api/**, arranque global, un archivo a la vez
+playwright.config.ts    E2E: proyectos desktop y mobile, servidor propio en el puerto 3200
 ```
 
 - **Espejo de `src/lib`:** dado un módulo, se sabe dónde está su test.
@@ -131,7 +133,7 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
 - **Si falla:** Playwright guarda captura, video y *trace* en `test-results/`. Se abre con
   `npx playwright show-trace <archivo>.zip`. `npx playwright test --ui` permite depurar paso a paso.
 - **Correr uno solo:** `npx playwright test access.spec.ts --project=desktop`. Desde PowerShell.
-- No correr junto con `test:api`: ambos levantan `next dev` en la misma carpeta.
+- Cada capa usa su propio puerto, base D1 y carpeta de build (`.next-api`, `.next-e2e`), para poder convivir con `npm run dev`. Correr API y E2E a la vez no está verificado.
 
 | Archivo | Cubre |
 |---|---|
@@ -305,16 +307,20 @@ Todos los módulos puros de `src/lib` tienen test: `stats-calc.ts` (resumen, est
 
 ## CI
 
-`.github/workflows/tests.yml` corre en cada pull request dos jobs en paralelo:
+`.github/workflows/tests.yml` corre en cada pull request tres jobs en paralelo:
 - **Typecheck and unit tests:** `tsc` y `npm test`.
 - **API tests:** `npm run test:api` (servidor y base D1 locales, sin secretos; ~2 min). Si falla sube `server.log`
   como artefacto `api-server-log`.
+- **E2E tests:** `npm run test:e2e` (Chromium, escritorio y móvil, servidor y base locales). Si falla sube
+  `playwright-report`, `test-results` (captura, video y *trace*) y `server.log` como artefacto `e2e-report`.
 
-**Para que un check bloquee el merge** hay que marcarlo como obligatorio en GitHub: Settings → Branches → regla de `main`
-→ "Require status checks to pass" → elegir el check (solo aparece después de haber corrido una vez).
-Para quitarlo en una emergencia basta desmarcarlo ahí; no hace falta tocar código.
+**Qué bloquea el merge:** hoy son obligatorios *Typecheck and unit tests* y *API tests*. *E2E tests* corre en cada PR pero
+**no es obligatorio** (decisión por ahora; se puede activar cuando se quiera).
+Para cambiarlo: Settings → Rules (o Branches) → regla de `main` → "Require status checks to pass" → elegir el check
+(solo aparece después de haber corrido una vez). Para quitarlo en una emergencia basta desmarcarlo ahí; no hace falta tocar código.
 
-**Si "API tests" falla:** abrir el job en la pestaña Actions, leer el paso que falló, bajar el artefacto `api-server-log`
-y reproducir en local con `npm run test:api` desde PowerShell.
+**Si un job falla:** abrir el job en la pestaña Actions, leer el paso que falló, bajar el artefacto y reproducir en local
+desde PowerShell (`npm run test:api` o `npm run test:e2e`). Un test E2E que falla una vez y pasa al repetirlo es
+probablemente una intermitencia del servidor de desarrollo compilando en frío; repetirlo aislado con `npx playwright test -g "ID"`.
 
 El despliegue a producción (`deploy.yml`) no depende de estos tests: corre en cada push a `main` y no se tocó.

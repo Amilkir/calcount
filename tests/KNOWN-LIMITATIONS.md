@@ -5,8 +5,8 @@ corregido**. Cada entrada indica dónde está la prueba que la fija.
 
 - **LIM-xx** — limitación confirmada por un test de caracterización (documenta el comportamiento de hoy).
   Si el comportamiento cambia, ese test falla a propósito y hay que actualizarlo junto con esta entrada.
-- **HIP-xx** — hallazgo por **verificar**: sale de leer el código o de una medición aislada, todavía
-  no se reprodujo contra la API real. Se resuelve con un test de la capa API.
+- **HIP-xx** — hallazgo de la capa API: sale de leer el código o de una medición aislada y se resuelve con un test
+  que lo reproduce contra la API real. Cada entrada indica si se corrigió y qué test lo verifica.
 
 ## Limitaciones confirmadas
 
@@ -54,8 +54,8 @@ A diferencia de `POST`, el cuerpo ilegible se trata como vacío: no cambia nada 
 Antes, `@@unique([userId, name])` impedía dos alimentos con el mismo nombre. Ahora (migración `0012`) se permiten, y solo es
 error (409) un alimento **idéntico** a otro propio o del catálogo: mismo nombre, unidad de porción, calorías y macros
 (categoría, tipo e ícono no cuentan; un macro ausente equivale a null). Aplica al crear y al editar.
-**Pendiente de UI:** las listas muestran los nombres repetidos sin distinguirlos (p. ej. por calorías); queda para otro PR.
-**Prueba:** `tests/api/foods.test.ts` → "nombres repetidos".
+**Interfaz:** las listas distinguen los nombres repetidos por porción, calorías y macros.
+**Pruebas:** `tests/api/foods.test.ts` → "nombres repetidos"; `tests/e2e/same-name-foods.spec.ts` (FOOD-E2E-10 y 11).
 
 ### Observación · Orden de validación y autorización en `POST /api/entries`
 Se valida primero el cuerpo y después la propiedad del perfil: una fecha inválida da 400 incluso con el perfil de otro usuario.
@@ -65,7 +65,7 @@ No filtra datos, pero el orden queda fijado por `tests/api/entries.dates.test.ts
 
 > **Estado general:** HIP-01, HIP-02 y HIP-03 se arreglaron en `fix/date-validation` (ya en `main`)
 > (`isCalendarDateKey` / `isAllowedLogDate` / `daysInclusive`) y **ahora están verificados por HTTP contra un servidor local**
-> (`tests/api/`, nunca producción) y con mutation testing. HIP-04 sigue pendiente (prioridad baja).
+> (`tests/api/`, nunca producción) y con mutation testing. HIP-05 (ver abajo) se corrigió después. HIP-04 sigue pendiente (prioridad baja).
 
 ### HIP-01 · Rutas de registros aceptan cualquier texto como fecha
 `GET/POST /api/entries` y `GET /api/entries/summary` solo comprueban que la fecha sea un texto no vacío
