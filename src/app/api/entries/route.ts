@@ -65,8 +65,9 @@ export async function POST(request: NextRequest) {
   const auth = await authorizeProfile(profileId);
   if (!auth.ok) return auth.response;
 
-  // Deja registradas las metas vigentes del día, para las estadísticas.
-  await snapshotDay(auth.profile, date);
+  // Deja registradas las metas vigentes del día, para las estadísticas. Se llama justo antes de
+  // guardar, no antes de validar: una petición rechazada (400/404) no debe dejar nada escrito.
+  const saveDaySnapshot = () => snapshotDay(auth.profile, date);
 
   // Varios alimentos de una vez (autocompletado): foods = [{ foodId, quantity }].
   if (body.foods !== undefined) {
@@ -93,6 +94,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Alimento no encontrado." }, { status: 404 });
     }
 
+    await saveDaySnapshot();
     const { count } = await prisma.foodEntry.createMany({
       data: items.map(({ foodId, quantity }) => ({
         profileId,
@@ -160,6 +162,7 @@ export async function POST(request: NextRequest) {
         portions = body.portions;
       }
       const totals = portionTotals(template, portions);
+      await saveDaySnapshot();
       const entry = await prisma.foodEntry.create({
         data: {
           profileId,
@@ -204,6 +207,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    await saveDaySnapshot();
     const { count } = await prisma.foodEntry.createMany({
       data: selection.map(({ item, quantity }) => ({
         profileId,
@@ -231,6 +235,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    await saveDaySnapshot();
     const entry = await prisma.foodEntry.create({
       data: {
         profileId,
@@ -264,6 +269,7 @@ export async function POST(request: NextRequest) {
 
   const calories = entryCalories(food, quantity);
 
+  await saveDaySnapshot();
   const entry = await prisma.foodEntry.create({
     data: {
       profileId,

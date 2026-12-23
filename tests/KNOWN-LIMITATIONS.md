@@ -97,3 +97,12 @@ Cloudflare Workers. Entre las 19:00 y la medianoche (hora de Nueva York, por eje
 está en "mañana". `isSnapshotDate` lo mitiga con un día de margen; la ventana adaptativa no.
 **Estado:** prioridad baja: `page.tsx` usa una ventana de ±1 día y el Dashboard usa la fecha del navegador.
 **Cómo verificar:** test de API/integración con el reloj simulado en distintas zonas.
+
+### HIP-05 · `POST /api/entries` rechazado dejaba guardado el registro de metas del día
+`snapshotDay` (que hace un `upsert` de `DailyLog` con las metas vigentes de hoy o ayer) se ejecutaba **antes** de validar la lista
+`foods`, la comida guardada, el alimento libre o el alimento suelto. Una petición que terminaba en 400/404 no registraba nada, pero
+dejaba el `DailyLog` del día y, con él, las metas congeladas en ese momento (afecta las estadísticas de un día sin comidas si el perfil
+cambia después). Sin pérdida ni corrupción de datos: severidad baja.
+**Estado:** arreglado (el snapshot se guarda justo antes de cada escritura exitosa). **Verificado por API:** `tests/api/entries.failed-writes.test.ts`
+(12 caminos de rechazo, con perfil nuevo antes de cada caso; los 12 fallaban antes del arreglo). El camino exitoso sigue cubierto por
+`entries.dates.test.ts` ("al registrar una comida de hoy se guardan las metas del día").
