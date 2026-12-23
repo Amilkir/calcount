@@ -84,6 +84,7 @@ export async function setup(project: TestProject) {
       TZ: "UTC",
       CALCOUNT_WRANGLER_CONFIG: WRANGLER_CONFIG,
       CALCOUNT_STATE_DIR: STATE_DIR,
+      CALCOUNT_DIST_DIR: ".next-api",
       RESEND_API_KEY: "",
     },
   });

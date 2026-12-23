@@ -3,6 +3,9 @@ import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 import path from "node:path";
 
 const nextConfig: NextConfig = {
+  // Cada servidor de pruebas (api, e2e) usa su propia carpeta de build: `next dev` bloquea
+  // `<distDir>/dev/lock`, así que compartir `.next` impide tenerlos junto al `npm run dev`.
+  distDir: process.env.CALCOUNT_DIST_DIR ?? ".next",
   experimental: {
     agentUpgrade: "security",
   },

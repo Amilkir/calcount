@@ -104,6 +104,7 @@ Cada dominio tiene su usuario para que ningún archivo dependa de los datos de o
 | `profiles.write.test.ts` | B no puede modificar ni borrar el perfil de A; el dueño modifica y borra; segundo `DELETE` → 404 (no 500) |
 | `weights.dates.test.ts` | HIP-02: bordes de fecha (2020-01-01, hoy, hoy+1, hoy+2) y de peso (20, 400); nada se guarda al rechazar |
 | `entries.dates.test.ts` | HIP-01: escritura vs. lectura de fechas, sin `DailyLog` basura, B no accede a comidas de C |
+| `entries.failed-writes.test.ts` | HIP-05: una petición rechazada (400/404) no deja `DailyLog` guardado; 12 caminos de rechazo |
 | `stats.range.test.ts` | HIP-03: rango enorme rechazado rápido; 366 sí, 367 no |
 | `smoke.test.ts` | comprueba que la infraestructura funciona (si falla, el problema es el entorno) |
 
@@ -258,8 +259,6 @@ Todos los módulos puros de `src/lib` tienen test: `stats-calc.ts` (resumen, est
 ## Pendiente en la capa API
 
 - HIP-04 (zona horaria): prioridad baja, requiere simular el reloj del servidor.
-- Posible hallazgo sin verificar: en `POST /api/entries` con `foods`, `snapshotDay` se ejecuta **antes** de
-  validar la lista, así que un 400 por lista inválida puede dejar ya guardado el registro de metas del día.
 - `ECONNRESET` aislado visto una vez en el arranque global (no se repitió): vigilar si reaparece.
 
 ## CI
