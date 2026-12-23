@@ -235,16 +235,21 @@ es redundante y ninguna entrada puede distinguirla.
   estrictos: máximo de 366 días (no había test sobre el límite), cifras de las tarjetas (un `toContainText("1")` coincidía con
   "(±10 %)" y "2333" con "2333,33"; ahora se compara la cifra exacta), orden de las filas y de los registros de peso,
   el valor "esperado" del peso (solo se miraba la balanza) y el borrado sin confirmar (ahora se comprueba contra la API).
+- **Unit, meals / sports / autofill** (62 mutantes): 55 detectados a la primera. Sobrevivieron 7, todos en `autofill.ts`: macros
+  superados tratados como pendientes, grasa a 8 kcal/g, solo 3 barridos del solver, ítems con cantidad 0, ancla de unidades,
+  y las dos variantes del ajuste final de calorías. Cinco se cerraron con tests nuevos de precisión (macros ±2 g, calorías a ±1
+  kcal, proporción de macros, combinación entera con unidades). Los otros dos (`floor` en vez de `round` y quitar el ajuste final)
+  quedan documentados como equivalentes: la búsqueda local de ±1 paso que corre antes llega al mismo resultado en los casos probados.
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
-`stats-calc.ts`, `sports.ts`, `profile-input.ts`, `supplements.ts`, `daily-log.ts`, `text.ts`,
-`autofill.ts`, `meals.ts`, `profile-form.ts`.
+`stats-calc.ts`, `profile-input.ts`, `supplements.ts`, `daily-log.ts`, `text.ts`, `profile-form.ts`.
+Ya tienen test: `meals.ts` (porciones, gramos cocidos, totales, validación), `sports.ts` (kcal por MET y objetivo, planes, lectura
+de datos guardados) y `autofill.ts` (por propiedades: cantidades enteras, topes, calorías exactas; es un optimizador numérico).
 
 ## Pendiente en la capa API
 
 - HIP-04 (zona horaria): prioridad baja, requiere simular el reloj del servidor.
-- Interfaz: distinguir en las listas los alimentos con el mismo nombre (la API ya los permite).
 - Posible hallazgo sin verificar: en `POST /api/entries` con `foods`, `snapshotDay` se ejecuta **antes** de
   validar la lista, así que un 400 por lista inválida puede dejar ya guardado el registro de metas del día.
 - `ECONNRESET` aislado visto una vez en el arranque global (no se repitió): vigilar si reaparece.
