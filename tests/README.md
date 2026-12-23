@@ -144,6 +144,7 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
 | `weight.spec.ts` | registrar peso, reemplazo el mismo día, el peso nuevo mueve la meta de calorías (2219) y de agua, rango 20–400 |
 | `password-reset.spec.ts` | recuperar contraseña por la interfaz: pedir enlace (leído del log del servidor), cambiar y entrar con la nueva (la vieja deja de servir), correo inexistente con el mismo aviso, enlace de un solo uso, contraseña corta, token ausente o inventado |
 | `stats.spec.ts` | estadísticas con tres días sembrados por API (2000/1000/4000 kcal): los cuatro indicadores, rangos de 7/28 días y personalizado (incluido el inválido), detalle por día con su estado, enlace Editar, calorías por comida, hábitos y evolución del peso (activar, recordar, eliminar registros) |
+| `journey.spec.ts` | JOURNEY-E2E-01: recorrido completo de un usuario nuevo: registro y correo, datos básicos, perfil con suplemento y deporte, primera comida, tomas y deporte del día, estadísticas y cierre de sesión |
 | `access.spec.ts` | páginas protegidas redirigen al login; errores de login; cuenta sin verificar; sesión activa en /login; cerrar sesión |
 
 **Pendiente:** nada previsto; los gráficos SVG se verifican por su texto, no por su forma.
@@ -164,6 +165,47 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
 | TDD rojo → verde | el test se escribe y se ve fallar antes del arreglo | `body-fat.test.ts` |
 | Pruebas de autorización (IDOR) | un usuario no accede a datos de otro, ni siquiera sabe si existen | `profiles.*.test.ts` |
 | Efecto, no solo respuesta | comprobar el estado real tras la petición | `profiles.write.test.ts`, `weights.dates.test.ts` |
+
+## Nomenclatura y datos de prueba (API y E2E)
+
+**1. Cada test lleva ID de flujo, etiqueta de concepto y detalle:** `FLUJO-NN [Concepto] detalle`.
+En E2E el ID lleva `-E2E-` (`AUTH-E2E-01`) para que un ID no se repita entre capas. El `describe` nombra el flujo
+(`describe("ENTRY · registros de comida")`) y el número es correlativo dentro del flujo. Unit no usa IDs.
+
+| Flujo | Qué cubre |
+|---|---|
+| `AUTH` | registro, verificación, login, recuperación de contraseña, protección de rutas, cierre de sesión |
+| `PROFILE` | creación y edición del perfil, metas calculadas, autorización sobre perfiles |
+| `FOOD` | alimentos propios y del catálogo, duplicados, nombres repetidos |
+| `MEAL` | comidas guardadas |
+| `ENTRY` | registros de comida del día |
+| `LOG` | agua, suplementos y deportes del día |
+| `WEIGHT` | registros de peso |
+| `STATS` | estadísticas y rangos |
+| `SMOKE` | comprobación de la infraestructura |
+| `JOURNEY` | recorridos completos de punta a punta (solo E2E) |
+
+| Concepto | Qué se está probando |
+|---|---|
+| `[Contrato]` | forma y contenido de la respuesta o de la pantalla en el caso normal |
+| `[Validación]` | entradas inválidas rechazadas con su mensaje |
+| `[Autorización]` | quién puede o no puede acceder a qué (incluye sesión ausente) |
+| `[Regla de negocio]` | cálculos y reglas del dominio (metas, kcal, duplicados) |
+| `[Borde]` | valores límite y particiones |
+| `[Efecto lateral]` | lo que queda (o no) guardado tras la petición, p. ej. HIP-05 |
+| `[Seguridad]` | filtración de datos, mass-assignment, enumeración de cuentas |
+| `[Interfaz]` | comportamiento de la pantalla (solo E2E) |
+| `[Flujo completo]` | recorrido de varios pasos de un usuario (solo E2E) |
+
+Se filtra con `-t`: `vitest run --config vitest.api.config.mts -t "ENTRY-"` (un flujo), `-t "[Autorización]"` (un concepto),
+`npx playwright test -g "E2E-"` (todo E2E).
+
+**2. Valores esperados en un objeto al inicio del archivo.** Los cuerpos de petición, los mensajes de error y las cifras
+esperadas se definen una vez en una constante (`const EXPECTED = { ... }`, o por bloque `describe`) y los tests la
+referencian, sin literales sueltos repetidos. Si cambia un mensaje o un valor, se cambia en un solo lugar.
+
+**3. Parametrizar cuando haya el mismo comportamiento con distintos datos** (`it.each` / tablas en API y unit, bucle sobre
+una tabla en E2E). Cada fila lleva su propio nombre con el caso. No se parametriza lo que tiene pasos o aserciones distintas.
 
 ## Convenciones
 
