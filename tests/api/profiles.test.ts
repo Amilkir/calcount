@@ -11,9 +11,43 @@ import {
 import { utcDateKey } from "./helpers/dates";
 import { clientFor } from "./helpers/sessions";
 
-const INCOMPLETE = "Datos de perfil inválidos o incompletos.";
+const EXPECTED = {
+  status: { ok: 200, created: 201, badRequest: 400, notFound: 404, conflict: 409 },
+  messages: {
+    incomplete: "Datos de perfil inválidos o incompletos.",
+    notFound: "Perfil no encontrado.",
+    alreadyHasProfile: "Tu cuenta ya tiene un perfil.",
+    name: "Nombre inválido.",
+    sports: "Deportes inválidos.",
+    supplements: "Suplementos inválidos.",
+    invalidField: (label: string) => `${label} inválido.`,
+  },
+  // Hombre, 30 años, 175 cm, 80 kg, actividad moderada, mantenimiento (cálculo a mano):
+  //   BMR = 10·80 + 6.25·175 − 5·30 + 5 = 1748.75 → 1749; TDEE = 1748.75 × 1.2 = 2098.5 → 2099;
+  //   agua = 80 kg × 35 ml = 2800 ml.
+  created: {
+    profile: { name: "Perfil de prueba", sex: "MALE", age: 30, weightKg: 80, goal: "MAINTENANCE" },
+    targets: { bmr: 1749, tdee: 2099, maintenanceCalories: 2099, goalCalories: 2099, waterMl: 2800 },
+    deficitGoalKcal: 1679,
+  },
+  // 90 kg: BMR = 10·90 + 6.25·175 − 5·30 + 5 = 1848.75 → 1849.
+  heavier: { weightKg: 90, bmr: 1849 },
+  imposed: { id: "id-impuesto", userId: "usuario-impuesto", isAdmin: true },
+  secondProfileName: "Segundo",
+  newName: "Nuevo nombre",
+  maxNameLength: 50,
+  requiredFields: ["name", "sex", "age", "heightCm", "weightKg", "activityLevel", "goal"],
+  nullableRejected: ["name", "sex", "age", "goal"],
+  badBodies: [
+    ["cuerpo vacío", {}],
+    ["cuerpo nulo", null],
+    ["texto", "perfil"],
+  ] as [string, unknown][],
+};
 
-describe("perfiles: creación", () => {
+const { status, messages } = EXPECTED;
+
+describe("PROFILE · creación", () => {
   let client: ApiClient;
 
   const create = (body: unknown) => client.post<ProfileResponse & ErrorBody>("/api/profiles", body);
@@ -22,31 +56,31 @@ describe("perfiles: creación", () => {
     client = clientFor("F");
   });
 
-  it("crea el perfil con 201 y calcula las metas (hombre, 30 años, 175 cm, 80 kg, actividad moderada)", async () => {
+  it("PROFILE-01 [Contrato] crea el perfil con 201 y calcula las metas (hombre, 30 años, 175 cm, 80 kg, actividad moderada)", async () => {
     await deleteProfile(client);
     const res = await create(validProfileBody());
 
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ name: "Perfil de prueba", sex: "MALE", age: 30, weightKg: 80, goal: "MAINTENANCE" });
-    expect(res.body.targets).toMatchObject({ bmr: 1749, tdee: 2099, maintenanceCalories: 2099, goalCalories: 2099, waterMl: 2800 });
+    expect(res.status).toBe(status.created);
+    expect(res.body).toMatchObject(EXPECTED.created.profile);
+    expect(res.body.targets).toMatchObject(EXPECTED.created.targets);
   });
 
-  it("la meta de déficit queda por debajo del mantenimiento", async () => {
+  it("PROFILE-02 [Regla de negocio] la meta de déficit queda por debajo del mantenimiento", async () => {
     await deleteProfile(client);
     const res = await create(validProfileBody({ goal: "DEFICIT" }));
 
-    expect(res.body.targets.goalCalories).toBeCloseTo(1679, -1);
+    expect(res.body.targets.goalCalories).toBeCloseTo(EXPECTED.created.deficitGoalKcal, -1);
     expect(res.body.targets.goalCalories).toBeLessThan(res.body.targets.maintenanceCalories);
   });
 
-  it("la meta de superávit queda por encima del mantenimiento", async () => {
+  it("PROFILE-03 [Regla de negocio] la meta de superávit queda por encima del mantenimiento", async () => {
     await deleteProfile(client);
     const res = await create(validProfileBody({ goal: "SURPLUS" }));
 
     expect(res.body.targets.goalCalories).toBeGreaterThan(res.body.targets.maintenanceCalories);
   });
 
-  it("el perfil creado aparece en el listado y se puede leer por id", async () => {
+  it("PROFILE-04 [Contrato] el perfil creado aparece en el listado y se puede leer por id", async () => {
     await deleteProfile(client);
     const created = await create(validProfileBody());
 
@@ -54,71 +88,67 @@ describe("perfiles: creación", () => {
     const one = await client.get<ProfileResponse>(`/api/profiles/${created.body.id}`);
 
     expect(list.body.map((p) => p.id)).toEqual([created.body.id]);
-    expect(one.status).toBe(200);
+    expect(one.status).toBe(status.ok);
     expect(one.body.id).toBe(created.body.id);
   });
 
-  it("una cuenta con perfil recibe 409 al crear otro y el original no cambia", async () => {
+  it("PROFILE-05 [Regla de negocio] una cuenta con perfil recibe 409 al crear otro y el original no cambia", async () => {
     const original = await recreateProfile(client);
-    const res = await create(validProfileBody({ name: "Segundo" }));
+    const res = await create(validProfileBody({ name: EXPECTED.secondProfileName }));
 
-    expect(res.status).toBe(409);
-    expect(res.body.error).toBe("Tu cuenta ya tiene un perfil.");
+    expect(res.status).toBe(status.conflict);
+    expect(res.body.error).toBe(messages.alreadyHasProfile);
     const list = await client.get<ProfileResponse[]>("/api/profiles");
     expect(list.body).toHaveLength(1);
     expect(list.body[0]).toMatchObject({ id: original.id, name: original.name });
   });
 
-  it("ignora id, userId y campos desconocidos enviados por el cliente", async () => {
+  it("PROFILE-06 [Seguridad] ignora id, userId y campos desconocidos enviados por el cliente", async () => {
     await deleteProfile(client);
-    const res = await create(validProfileBody({ id: "id-impuesto", userId: "usuario-impuesto", isAdmin: true }));
+    const res = await create(validProfileBody(EXPECTED.imposed));
 
-    expect(res.status).toBe(201);
-    expect(res.body.id).not.toBe("id-impuesto");
-    expect(res.body.userId).not.toBe("usuario-impuesto");
+    expect(res.status).toBe(status.created);
+    expect(res.body.id).not.toBe(EXPECTED.imposed.id);
+    expect(res.body.userId).not.toBe(EXPECTED.imposed.userId);
     expect(res.body).not.toHaveProperty("isAdmin");
   });
 
   describe("campos obligatorios", () => {
-    it.each(["name", "sex", "age", "heightCm", "weightKg", "activityLevel", "goal"])("rechaza si falta %s", async (field) => {
+    it.each(EXPECTED.requiredFields)("PROFILE-07 [Validación] rechaza si falta %s", async (field) => {
       await deleteProfile(client);
       const res = await create(validProfileBody({ [field]: undefined }));
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe(INCOMPLETE);
+      expect(res.status).toBe(status.badRequest);
+      expect(res.body.error).toBe(messages.incomplete);
       expect((await client.get<ProfileResponse[]>("/api/profiles")).body).toEqual([]);
     });
 
-    it.each(["name", "sex", "age", "goal"])("rechaza si %s es nulo", async (field) => {
+    it.each(EXPECTED.nullableRejected)("PROFILE-08 [Validación] rechaza si %s es nulo", async (field) => {
       await deleteProfile(client);
       const res = await create(validProfileBody({ [field]: null }));
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe(INCOMPLETE);
+      expect(res.status).toBe(status.badRequest);
+      expect(res.body.error).toBe(messages.incomplete);
     });
 
-    it.each([
-      ["cuerpo vacío", {}],
-      ["cuerpo nulo", null],
-      ["texto", "perfil"],
-    ])("rechaza: %s", async (_caso, body) => {
+    it.each(EXPECTED.badBodies)("PROFILE-09 [Validación] rechaza: %s", async (_caso, body) => {
       await deleteProfile(client);
       const res = await create(body);
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe(INCOMPLETE);
+      expect(res.status).toBe(status.badRequest);
+      expect(res.body.error).toBe(messages.incomplete);
     });
 
-    it("responde 400 ante un JSON mal formado", async () => {
+    it("PROFILE-10 [Validación] responde 400 ante un JSON mal formado", async () => {
       await deleteProfile(client);
       const res = await client.raw("POST", "/api/profiles", "{no es json");
 
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(status.badRequest);
     });
   });
 });
 
-describe("perfiles: validación de campos (PATCH)", () => {
+describe("PROFILE · validación de campos (PATCH)", () => {
   let client: ApiClient;
   let profile: ProfileResponse;
 
@@ -149,14 +179,15 @@ describe("perfiles: validación de campos (PATCH)", () => {
 
   describe.each(numeric)("$field ($min a $max)", ({ field, label, min, max, integer, nullable }) => {
     const gap = integer ? 1 : 0.01;
+    const invalid = messages.invalidField(label);
 
     it.each([
       ["mínimo", min],
       ["máximo", max],
-    ])("acepta el %s", async (_borde, value) => {
+    ])("PROFILE-11 [Borde] acepta el %s", async (_borde, value) => {
       const res = await patch({ [field]: value });
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(status.ok);
       expect(res.body[field]).toBe(value);
     });
 
@@ -165,47 +196,47 @@ describe("perfiles: validación de campos (PATCH)", () => {
       ["justo por encima del máximo", max + gap],
       ["texto", String(min)],
       ["booleano", true],
-    ])("rechaza %s", async (_caso, value) => {
+    ])("PROFILE-12 [Validación] rechaza %s", async (_caso, value) => {
       const res = await patch({ [field]: value });
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe(`${label} inválido.`);
+      expect(res.status).toBe(status.badRequest);
+      expect(res.body.error).toBe(invalid);
     });
 
     if (integer) {
-      it("rechaza un decimal", async () => {
+      it("PROFILE-13 [Validación] rechaza un decimal", async () => {
         const res = await patch({ [field]: min + 0.5 });
 
-        expect(res.status).toBe(400);
-        expect(res.body.error).toBe(`${label} inválido.`);
+        expect(res.status).toBe(status.badRequest);
+        expect(res.body.error).toBe(invalid);
       });
     }
 
     if (nullable) {
-      it("acepta null para borrar el valor", async () => {
+      it("PROFILE-14 [Contrato] acepta null para borrar el valor", async () => {
         const res = await patch({ [field]: null });
 
-        expect(res.status).toBe(200);
+        expect(res.status).toBe(status.ok);
         expect(res.body[field]).toBeNull();
       });
     } else {
-      it("rechaza null", async () => {
+      it("PROFILE-14 [Validación] rechaza null", async () => {
         const res = await patch({ [field]: null });
 
-        expect(res.status).toBe(400);
-        expect(res.body.error).toBe(`${label} inválido.`);
+        expect(res.status).toBe(status.badRequest);
+        expect(res.body.error).toBe(invalid);
       });
     }
   });
 
-  describe("horas de sueño: solo de a media hora", () => {
-    it("acepta 7.5", async () => expect((await patch({ sleepHours: 7.5 })).status).toBe(200));
-    it("rechaza 7.3", async () => {
-      const res = await patch({ sleepHours: 7.3 });
+  it.each([
+    ["7.5 (múltiplo de 0.5)", 7.5, status.ok],
+    ["7.3 (no es múltiplo de 0.5)", 7.3, status.badRequest],
+  ])("PROFILE-15 [Borde] horas de sueño solo de a media hora: %s", async (_caso, hours, expected) => {
+    const res = await patch({ sleepHours: hours });
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe("Horas de sueño inválido.");
-    });
+    expect(res.status).toBe(expected);
+    if (expected === status.badRequest) expect(res.body.error).toBe(messages.invalidField("Horas de sueño"));
   });
 
   const enums: { field: string; label: string; valid: string; nullable?: boolean }[] = [
@@ -216,10 +247,10 @@ describe("perfiles: validación de campos (PATCH)", () => {
   ];
 
   describe.each(enums)("$field", ({ field, label, valid, nullable }) => {
-    it("acepta un valor del catálogo", async () => {
+    it("PROFILE-16 [Contrato] acepta un valor del catálogo", async () => {
       const res = await patch({ [field]: valid });
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(status.ok);
       expect(res.body[field]).toBe(valid);
     });
 
@@ -227,77 +258,79 @@ describe("perfiles: validación de campos (PATCH)", () => {
       ["valor desconocido", "OTRO"],
       ["minúsculas", valid.toLowerCase()],
       ["número", 1],
-    ])("rechaza %s", async (_caso, value) => {
+    ])("PROFILE-17 [Validación] rechaza %s", async (_caso, value) => {
       const res = await patch({ [field]: value });
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe(`${label} inválido.`);
+      expect(res.status).toBe(status.badRequest);
+      expect(res.body.error).toBe(messages.invalidField(label));
     });
 
     if (nullable) {
-      it("acepta null", async () => expect((await patch({ [field]: null })).status).toBe(200));
+      it("PROFILE-18 [Contrato] acepta null", async () => expect((await patch({ [field]: null })).status).toBe(status.ok));
     }
   });
 
-  it.each(["adaptiveTdee", "showWeightChart"])("%s solo acepta booleanos", async (field) => {
-    expect((await patch({ [field]: false })).status).toBe(200);
+  it.each(["adaptiveTdee", "showWeightChart"])("PROFILE-19 [Validación] %s solo acepta booleanos", async (field) => {
+    expect((await patch({ [field]: false })).status).toBe(status.ok);
     const res = await patch({ [field]: "false" });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(status.badRequest);
   });
 
   describe("nombre", () => {
-    it("acepta 50 caracteres y recorta los espacios", async () => {
-      const res = await patch({ name: `  ${"a".repeat(50)}  ` });
+    const longest = "a".repeat(EXPECTED.maxNameLength);
 
-      expect(res.status).toBe(200);
-      expect(res.body.name).toBe("a".repeat(50));
+    it("PROFILE-20 [Borde] acepta 50 caracteres y recorta los espacios", async () => {
+      const res = await patch({ name: `  ${longest}  ` });
+
+      expect(res.status).toBe(status.ok);
+      expect(res.body.name).toBe(longest);
     });
 
     it.each([
-      ["51 caracteres", "a".repeat(51)],
+      ["51 caracteres", `${longest}a`],
       ["vacío", ""],
       ["solo espacios", "   "],
       ["número", 5],
       ["nulo", null],
-    ])("rechaza: %s", async (_caso, name) => {
+    ])("PROFILE-21 [Validación] rechaza el nombre: %s", async (_caso, name) => {
       const res = await patch({ name });
 
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBe("Nombre inválido.");
+      expect(res.status).toBe(status.badRequest);
+      expect(res.body.error).toBe(messages.name);
     });
   });
 
   describe("planes de deportes y suplementos", () => {
     it.each([
-      ["deportes", "sports", "Deportes inválidos."],
-      ["suplementos", "supplements", "Suplementos inválidos."],
-    ])("rechaza un plan de %s con un valor que no es lista", async (_caso, field, error) => {
+      ["deportes", "sports", messages.sports],
+      ["suplementos", "supplements", messages.supplements],
+    ])("PROFILE-22 [Validación] rechaza un plan de %s con un valor que no es lista", async (_caso, field, error) => {
       const res = await patch({ [field]: "texto" });
 
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(status.badRequest);
       expect(res.body.error).toBe(error);
     });
 
-    it("acepta una lista vacía de deportes y de suplementos", async () => {
+    it("PROFILE-23 [Contrato] acepta una lista vacía de deportes y de suplementos", async () => {
       const res = await patch({ sports: [], supplements: [] });
 
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(status.ok);
     });
   });
 
-  it("un PATCH rechazado no modifica ningún campo, ni siquiera los válidos del mismo cuerpo", async () => {
+  it("PROFILE-24 [Efecto lateral] un PATCH rechazado no modifica ningún campo, ni siquiera los válidos del mismo cuerpo", async () => {
     const before = (await client.get<ProfileResponse>(`/api/profiles/${profile.id}`)).body;
     const res = await patch({ name: "Cambiado", age: 500 });
 
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(status.badRequest);
     const after = (await client.get<ProfileResponse>(`/api/profiles/${profile.id}`)).body;
     expect(after.name).toBe(before.name);
     expect(after.age).toBe(before.age);
   });
 });
 
-describe("perfiles: actualización y borrado", () => {
+describe("PROFILE · actualización y borrado", () => {
   let client: ApiClient;
   let profile: ProfileResponse;
 
@@ -308,57 +341,57 @@ describe("perfiles: actualización y borrado", () => {
     client = clientFor("F");
   });
 
-  it("un cambio de peso recalcula las metas (90 kg: BMR 1849)", async () => {
+  it("PROFILE-25 [Regla de negocio] un cambio de peso recalcula las metas (90 kg: BMR 1849)", async () => {
     profile = await recreateProfile(client);
-    const res = await patch({ weightKg: 90 });
+    const res = await patch({ weightKg: EXPECTED.heavier.weightKg });
 
-    expect(res.status).toBe(200);
-    expect(res.body.targets.bmr).toBe(1849);
+    expect(res.status).toBe(status.ok);
+    expect(res.body.targets.bmr).toBe(EXPECTED.heavier.bmr);
     expect(res.body.targets.maintenanceCalories).toBeGreaterThan(profile.targets.maintenanceCalories);
   });
 
-  it("solo cambia los campos enviados", async () => {
+  it("PROFILE-26 [Contrato] solo cambia los campos enviados", async () => {
     profile = await recreateProfile(client);
-    const res = await patch({ name: "Nuevo nombre" });
+    const res = await patch({ name: EXPECTED.newName });
 
-    expect(res.body).toMatchObject({ name: "Nuevo nombre", age: 30, weightKg: 80, goal: "MAINTENANCE" });
+    expect(res.body).toMatchObject({ ...EXPECTED.created.profile, name: EXPECTED.newName });
   });
 
-  it("un cuerpo vacío no cambia nada", async () => {
+  it("PROFILE-27 [Contrato] un cuerpo vacío no cambia nada", async () => {
     profile = await recreateProfile(client);
     const res = await patch({});
 
-    expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ name: profile.name, weightKg: 80 });
+    expect(res.status).toBe(status.ok);
+    expect(res.body).toMatchObject({ name: profile.name, weightKg: EXPECTED.created.profile.weightKg });
   });
 
-  it("ignora id y userId enviados por el cliente", async () => {
+  it("PROFILE-28 [Seguridad] ignora id y userId enviados por el cliente", async () => {
     profile = await recreateProfile(client);
     const res = await patch({ id: "otro", userId: "otro-usuario", name: "Mismo perfil" });
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(status.ok);
     expect(res.body).toMatchObject({ id: profile.id, userId: profile.userId, name: "Mismo perfil" });
   });
 
-  it("responde 404 si el perfil no existe", async () => {
+  it("PROFILE-29 [Contrato] responde 404 si el perfil no existe", async () => {
     profile = await recreateProfile(client);
     const res = await patch({ name: "x" }, "no-existe");
 
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe("Perfil no encontrado.");
+    expect(res.status).toBe(status.notFound);
+    expect(res.body.error).toBe(messages.notFound);
   });
 
   // Hallazgo LIM-06 (ver KNOWN-LIMITATIONS.md): a diferencia del POST, un PATCH con JSON mal formado se trata
   // como cuerpo vacío y responde 200 sin cambiar nada, en lugar de 400.
-  it("LIM-06: un PATCH con JSON mal formado responde 200 sin cambios", async () => {
+  it("PROFILE-30 [Borde] LIM-06: un PATCH con JSON mal formado responde 200 sin cambios", async () => {
     profile = await recreateProfile(client);
     const res = await client.raw("PATCH", `/api/profiles/${profile.id}`, "{no es json");
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(status.ok);
     expect((await client.get<ProfileResponse>(`/api/profiles/${profile.id}`)).body.name).toBe(profile.name);
   });
 
-  it("al borrar el perfil se eliminan sus registros y ya no se puede leer", async () => {
+  it("PROFILE-31 [Efecto lateral] al borrar el perfil se eliminan sus registros y ya no se puede leer", async () => {
     profile = await recreateProfile(client);
     const entry = await client.post<{ id: string }>("/api/entries", {
       profileId: profile.id,
@@ -367,27 +400,27 @@ describe("perfiles: actualización y borrado", () => {
       freeDescription: "Algo",
       calories: 100,
     });
-    expect(entry.status).toBe(201);
+    expect(entry.status).toBe(status.created);
 
     const res = await client.delete<{ ok: boolean }>(`/api/profiles/${profile.id}`);
 
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(status.ok);
     expect(res.body).toEqual({ ok: true });
-    expect((await client.get<ErrorBody>(`/api/profiles/${profile.id}`)).status).toBe(404);
+    expect((await client.get<ErrorBody>(`/api/profiles/${profile.id}`)).status).toBe(status.notFound);
     expect((await client.get<ProfileResponse[]>("/api/profiles")).body).toEqual([]);
-    expect((await client.delete(`/api/entries/${entry.body.id}`)).status).toBe(404);
+    expect((await client.delete(`/api/entries/${entry.body.id}`)).status).toBe(status.notFound);
   });
 
-  it("después de borrar el perfil se puede crear uno nuevo", async () => {
+  it("PROFILE-32 [Regla de negocio] después de borrar el perfil se puede crear uno nuevo", async () => {
     await deleteProfile(client);
     const res = await client.post<ProfileResponse>("/api/profiles", validProfileBody());
 
-    expect(res.status).toBe(201);
+    expect(res.status).toBe(status.created);
   });
 });
 
-describe("perfiles: el listado solo incluye los del propio usuario", () => {
-  it("el listado de B no contiene el perfil de F y viceversa", async () => {
+describe("PROFILE · el listado solo incluye los del propio usuario", () => {
+  it("PROFILE-33 [Autorización] el listado de B no contiene el perfil de F y viceversa", async () => {
     const f = clientFor("F");
     const b = clientFor("B");
     const profileF = await ensureProfile(f);

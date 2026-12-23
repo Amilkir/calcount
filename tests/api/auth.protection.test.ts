@@ -5,6 +5,12 @@ import { utcDateKey } from "./helpers/dates";
 
 const today = utcDateKey(0);
 
+const EXPECTED = {
+  status: 401,
+  error: "No autenticado.",
+  forgedCookie: "better-auth.session_token=inventada.firma",
+};
+
 // Los cuerpos y parámetros son válidos a propósito: cuerpo y fecha de /api/entries se validan
 // antes de autenticar, así que con datos inválidos la respuesta sería 400 y no 401.
 const protectedRoutes: { method: string; path: string; body?: unknown }[] = [
@@ -38,19 +44,19 @@ const protectedRoutes: { method: string; path: string; body?: unknown }[] = [
   { method: "DELETE", path: "/api/entries/x" },
 ];
 
-describe("autenticación: rutas protegidas sin sesión", () => {
-  it.each(protectedRoutes)("$method $path responde 401", async ({ method, path, body }) => {
+describe("AUTH · rutas protegidas sin sesión", () => {
+  it.each(protectedRoutes)("AUTH-01 [Autorización] $method $path sin sesión → 401", async ({ method, path, body }) => {
     const res = await anonymous().request<ErrorBody>(method, path, body);
 
-    expect(res.status).toBe(401);
-    expect(res.body.error).toBe("No autenticado.");
+    expect(res.status).toBe(EXPECTED.status);
+    expect(res.body.error).toBe(EXPECTED.error);
   });
 
-  it("una cookie de sesión inventada tampoco da acceso", async () => {
-    const forged = new ApiClient("better-auth.session_token=inventada.firma");
+  it("AUTH-02 [Seguridad] una cookie de sesión inventada tampoco da acceso", async () => {
+    const forged = new ApiClient(EXPECTED.forgedCookie);
     const res = await forged.get<ErrorBody>("/api/profiles");
 
-    expect(res.status).toBe(401);
-    expect(res.body.error).toBe("No autenticado.");
+    expect(res.status).toBe(EXPECTED.status);
+    expect(res.body.error).toBe(EXPECTED.error);
   });
 });

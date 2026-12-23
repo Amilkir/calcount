@@ -91,22 +91,22 @@ Cada dominio tiene su usuario para que ningún archivo dependa de los datos de o
 
 | Archivo | Cubre |
 |---|---|
-| `auth.protection.test.ts` | las 24 rutas protegidas responden 401 `No autenticado.` sin sesión y con una cookie falsa |
-| `auth.flows.test.ts` | registro, login, verificación por enlace, sesión, cierre de sesión, recuperación de contraseña y rate limit |
+| `auth.protection.test.ts` | AUTH-01–02: las 24 rutas protegidas responden 401 `No autenticado.` sin sesión y con una cookie falsa |
+| `auth.flows.test.ts` | AUTH-03–24: registro, login, verificación por enlace, sesión, cierre de sesión, recuperación de contraseña y rate limit |
 | `foods.test.ts` | CRUD de alimentos, validación, propiedad, regla de duplicado idéntico (409) y borrado en cascada (LIM-05) |
 | `meals.test.ts` | CRUD de comidas guardadas, ítems, porciones y peso cocido, propiedad |
 | `entries.crud.test.ts` | registros por alimento, libre, lista y comida guardada; PATCH/DELETE; propiedad |
 | `daily-logs.test.ts` | agua, suplementos, deporte (kcal), actualización parcial, rango, copia de metas del día |
 | `stats.content.test.ts` | totales, macros, `bySlot`, calorías sin macro, meta + deporte |
 | `weights.test.ts` | upsert, orden, sincronización del peso del perfil, borrado, intrusión |
-| `profiles.test.ts` | creación y metas, límites de cada campo, PATCH, borrado en cascada, mass-assignment, LIM-06 |
-| `profiles.authorization.test.ts` | B lee el perfil de A → 404, respuesta indistinguible de un perfil inexistente, sin filtrar datos |
-| `profiles.write.test.ts` | B no puede modificar ni borrar el perfil de A; el dueño modifica y borra; segundo `DELETE` → 404 (no 500) |
+| `profiles.test.ts` | PROFILE-01–33: creación y metas, límites de cada campo, PATCH, borrado en cascada, mass-assignment, LIM-06 |
+| `profiles.authorization.test.ts` | PROFILE-34–37: B lee el perfil de A → 404, respuesta indistinguible de un perfil inexistente, sin filtrar datos |
+| `profiles.write.test.ts` | PROFILE-38–44: B no puede modificar ni borrar el perfil de A; el dueño modifica y borra; segundo `DELETE` → 404 (no 500) |
 | `weights.dates.test.ts` | HIP-02: bordes de fecha (2020-01-01, hoy, hoy+1, hoy+2) y de peso (20, 400); nada se guarda al rechazar |
 | `entries.dates.test.ts` | HIP-01: escritura vs. lectura de fechas, sin `DailyLog` basura, B no accede a comidas de C |
 | `entries.failed-writes.test.ts` | HIP-05: una petición rechazada (400/404) no deja `DailyLog` guardado; 12 caminos de rechazo |
 | `stats.range.test.ts` | HIP-03: rango enorme rechazado rápido; 366 sí, 367 no |
-| `smoke.test.ts` | comprueba que la infraestructura funciona (si falla, el problema es el entorno) |
+| `smoke.test.ts` | SMOKE-01–02: comprueba que la infraestructura funciona (si falla, el problema es el entorno) |
 
 ## Capa E2E (Playwright)
 
@@ -197,7 +197,7 @@ En E2E el ID lleva `-E2E-` (`AUTH-E2E-01`) para que un ID no se repita entre cap
 | `[Interfaz]` | comportamiento de la pantalla (solo E2E) |
 | `[Flujo completo]` | recorrido de varios pasos de un usuario (solo E2E) |
 
-Se filtra con `-t`: `vitest run --config vitest.api.config.mts -t "ENTRY-"` (un flujo), `-t "[Autorización]"` (un concepto),
+Se filtra con `-t`: `vitest run --config vitest.api.config.mts -t "ENTRY-"` (un flujo), `-t "\[Autorización\]"` (un concepto; `-t` es una expresión regular, por eso se escapan los corchetes),
 `npx playwright test -g "E2E-"` (todo E2E).
 
 **2. Valores esperados en un objeto al inicio del archivo.** Los cuerpos de petición, los mensajes de error y las cifras
