@@ -4,13 +4,38 @@ import { ensureProfile, type ErrorBody, type ProfileResponse } from "./helpers/d
 import { utcDateKey } from "./helpers/dates";
 import { clientFor } from "./helpers/sessions";
 
+// Regla (HIP-03): el rango de estadísticas tiene un máximo de días.
 const MAX_RANGE_DAYS = 366;
 
 // Antes un rango como 2000-01-01 → 9999-12-31 tardaba ~23 s en rechazarse. El umbral es holgado a
 // propósito: separa "milisegundos" de "decenas de segundos" sin volver el test dependiente de la máquina.
 const FAST_ENOUGH_MS = 5_000;
 
-describe("estadísticas: validación del rango de fechas", () => {
+const EXPECTED = {
+  status: { ok: 200, badRequest: 400, notFound: 404 },
+  messages: {
+    rangeTooLarge: `El rango puede tener hasta ${MAX_RANGE_DAYS} días.`,
+    invalidRange: "Rango de fechas inválido.",
+    profileNotFound: "Perfil no encontrado.",
+  },
+  hugeRange: { start: "2000-01-01", end: "9999-12-31" },
+  fastEnoughMs: FAST_ENOUGH_MS,
+  // Desfases en días respecto de hoy (UTC)
+  exactMaxStartDaysAgo: -(MAX_RANGE_DAYS - 1),
+  overMaxStartDaysAgo: -MAX_RANGE_DAYS,
+  intruderStartDaysAgo: -5,
+  // Los valores dependientes de la fecha son funciones: se calculan justo antes de enviar.
+  invalidRanges: [
+    { caso: "inicio posterior al fin", start: () => utcDateKey(0), end: () => utcDateKey(-1) },
+    { caso: "fecha de inicio que no existe", start: () => "2026-02-30", end: () => utcDateKey(0) },
+    { caso: "fecha de fin que no existe", start: () => utcDateKey(-5), end: () => "2026-13-45" },
+    { caso: "texto en lugar de fecha", start: () => "hola", end: () => utcDateKey(0) },
+  ],
+};
+
+const { status, messages } = EXPECTED;
+
+describe("STATS · estadísticas: validación del rango de fechas", () => {
   let client: ApiClient;
   let profile: ProfileResponse;
 
@@ -24,54 +49,49 @@ describe("estadísticas: validación del rango de fechas", () => {
     await stats(utcDateKey(0), utcDateKey(0));
   }, 120_000);
 
-  it("rechaza con 400 un rango de miles de años y lo hace rápido", async () => {
+  it("STATS-11 [Seguridad] rechaza con 400 un rango de miles de años y lo hace rápido", async () => {
     const started = Date.now();
-    const res = await stats("2000-01-01", "9999-12-31");
+    const res = await stats(EXPECTED.hugeRange.start, EXPECTED.hugeRange.end);
     const elapsed = Date.now() - started;
 
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe(`El rango puede tener hasta ${MAX_RANGE_DAYS} días.`);
-    expect(elapsed).toBeLessThan(FAST_ENOUGH_MS);
+    expect(res.status).toBe(status.badRequest);
+    expect(res.body.error).toBe(messages.rangeTooLarge);
+    expect(elapsed).toBeLessThan(EXPECTED.fastEnoughMs);
   });
 
-  it(`acepta un rango de exactamente ${MAX_RANGE_DAYS} días`, async () => {
-    const res = await stats(utcDateKey(-(MAX_RANGE_DAYS - 1)), utcDateKey(0));
-    expect(res.status).toBe(200);
+  it(`STATS-12 [Borde] acepta un rango de exactamente ${MAX_RANGE_DAYS} días`, async () => {
+    const res = await stats(utcDateKey(EXPECTED.exactMaxStartDaysAgo), utcDateKey(0));
+    expect(res.status).toBe(status.ok);
   });
 
-  it(`rechaza un rango de ${MAX_RANGE_DAYS + 1} días`, async () => {
-    const res = await stats(utcDateKey(-MAX_RANGE_DAYS), utcDateKey(0));
+  it(`STATS-13 [Borde] rechaza un rango de ${MAX_RANGE_DAYS + 1} días`, async () => {
+    const res = await stats(utcDateKey(EXPECTED.overMaxStartDaysAgo), utcDateKey(0));
 
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe(`El rango puede tener hasta ${MAX_RANGE_DAYS} días.`);
+    expect(res.status).toBe(status.badRequest);
+    expect(res.body.error).toBe(messages.rangeTooLarge);
   });
 
-  it("acepta un rango de un solo día", async () => {
+  it("STATS-14 [Borde] acepta un rango de un solo día", async () => {
     const res = await stats(utcDateKey(0), utcDateKey(0));
-    expect(res.status).toBe(200);
+    expect(res.status).toBe(status.ok);
   });
 
-  it.each([
-    ["inicio posterior al fin", utcDateKey(0), utcDateKey(-1)],
-    ["fecha de inicio que no existe", "2026-02-30", utcDateKey(0)],
-    ["fecha de fin que no existe", utcDateKey(-5), "2026-13-45"],
-    ["texto en lugar de fecha", "hola", utcDateKey(0)],
-  ])("responde 400 con rango inválido: %s", async (_caso, start, end) => {
-    const res = await stats(start, end);
+  it.each(EXPECTED.invalidRanges)("STATS-15 [Validación] responde 400 con rango inválido: $caso", async ({ start, end }) => {
+    const res = await stats(start(), end());
 
-    expect(res.status).toBe(400);
-    expect(res.body.error).toBe("Rango de fechas inválido.");
+    expect(res.status).toBe(status.badRequest);
+    expect(res.body.error).toBe(messages.invalidRange);
   });
 
-  it("responde 400 si faltan las fechas", async () => {
+  it("STATS-16 [Validación] responde 400 si faltan las fechas", async () => {
     const res = await client.get<ErrorBody>(`/api/profiles/${profile.id}/stats`);
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(status.badRequest);
   });
 
-  it("B no puede consultar las estadísticas del perfil de C (404)", async () => {
-    const res = await stats(utcDateKey(-5), utcDateKey(0), clientFor("B"));
+  it("STATS-17 [Autorización] B no puede consultar las estadísticas del perfil de C (404)", async () => {
+    const res = await stats(utcDateKey(EXPECTED.intruderStartDaysAgo), utcDateKey(0), clientFor("B"));
 
-    expect(res.status).toBe(404);
-    expect(res.body.error).toBe("Perfil no encontrado.");
+    expect(res.status).toBe(status.notFound);
+    expect(res.body.error).toBe(messages.profileNotFound);
   });
 });

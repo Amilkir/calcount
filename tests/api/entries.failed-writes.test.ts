@@ -5,11 +5,20 @@ import { utcDateKey } from "./helpers/dates";
 import { clientFor } from "./helpers/sessions";
 
 // POST /api/entries guarda las metas del día (DailyLog) como efecto secundario. Una petición que
-// termina en 400/404 no debería dejar ese registro: el usuario no registró nada.
+// termina en 400/404 no debería dejar ese registro: el usuario no registró nada (HIP-05).
 
 type DailyLog = { date: string };
 
-describe("POST /api/entries rechazado no deja registro de metas del día", () => {
+const EXPECTED = {
+  status: { badRequest: 400, notFound: 404 },
+  mealSlot: "LUNCH",
+  missingId: "no-existe-0000",
+  overLimitItems: 21,
+} as const;
+
+const { status, missingId } = EXPECTED;
+
+describe("ENTRY · POST /api/entries rechazado no deja registro de metas del día (HIP-05)", () => {
   let client: ApiClient;
   let profile: ProfileResponse;
 
@@ -25,30 +34,29 @@ describe("POST /api/entries rechazado no deja registro de metas del día", () =>
       )
     ).body.map((l) => l.date);
 
-  const base = () => ({ profileId: profile.id, mealSlot: "LUNCH", date: utcDateKey(0) });
-  const missing = "no-existe-0000";
+  const base = () => ({ profileId: profile.id, mealSlot: EXPECTED.mealSlot, date: utcDateKey(0) });
 
   const cases: { caso: string; extra: Record<string, unknown>; status: number }[] = [
-    { caso: "foods: no es lista", extra: { foods: "x" }, status: 400 },
-    { caso: "foods: lista vacía", extra: { foods: [] }, status: 400 },
-    { caso: "foods: más de 20 ítems", extra: { foods: Array(21).fill({ foodId: missing, quantity: 1 }) }, status: 400 },
-    { caso: "foods: ítem con cantidad 0", extra: { foods: [{ foodId: missing, quantity: 0 }] }, status: 400 },
-    { caso: "foods: alimento inexistente", extra: { foods: [{ foodId: missing, quantity: 1 }] }, status: 404 },
-    { caso: "mealTemplateId vacío", extra: { mealTemplateId: "" }, status: 400 },
-    { caso: "mealTemplateId inexistente", extra: { mealTemplateId: missing }, status: 404 },
-    { caso: "alimento libre sin calorías", extra: { freeDescription: "Algo" }, status: 400 },
-    { caso: "alimento libre con calorías 0", extra: { freeDescription: "Algo", calories: 0 }, status: 400 },
-    { caso: "alimento suelto inexistente", extra: { foodId: missing, quantity: 1 }, status: 404 },
-    { caso: "alimento suelto con cantidad 0", extra: { foodId: missing, quantity: 0 }, status: 400 },
-    { caso: "sin alimento ni descripción", extra: {}, status: 400 },
+    { caso: "foods: no es lista", extra: { foods: "x" }, status: status.badRequest },
+    { caso: "foods: lista vacía", extra: { foods: [] }, status: status.badRequest },
+    { caso: "foods: más de 20 ítems", extra: { foods: Array(EXPECTED.overLimitItems).fill({ foodId: missingId, quantity: 1 }) }, status: status.badRequest },
+    { caso: "foods: ítem con cantidad 0", extra: { foods: [{ foodId: missingId, quantity: 0 }] }, status: status.badRequest },
+    { caso: "foods: alimento inexistente", extra: { foods: [{ foodId: missingId, quantity: 1 }] }, status: status.notFound },
+    { caso: "mealTemplateId vacío", extra: { mealTemplateId: "" }, status: status.badRequest },
+    { caso: "mealTemplateId inexistente", extra: { mealTemplateId: missingId }, status: status.notFound },
+    { caso: "alimento libre sin calorías", extra: { freeDescription: "Algo" }, status: status.badRequest },
+    { caso: "alimento libre con calorías 0", extra: { freeDescription: "Algo", calories: 0 }, status: status.badRequest },
+    { caso: "alimento suelto inexistente", extra: { foodId: missingId, quantity: 1 }, status: status.notFound },
+    { caso: "alimento suelto con cantidad 0", extra: { foodId: missingId, quantity: 0 }, status: status.badRequest },
+    { caso: "sin alimento ni descripción", extra: {}, status: status.badRequest },
   ];
 
-  it.each(cases)("$caso → $status y no se guardan las metas del día", async ({ extra, status }) => {
+  it.each(cases)("ENTRY-55 [Efecto lateral] $caso → $status y no se guardan las metas del día", async ({ extra, status: expectedStatus }) => {
     expect(await snapshotDates()).toEqual([]);
 
     const res = await client.post<ErrorBody>("/api/entries", { ...base(), ...extra });
 
-    expect(res.status).toBe(status);
+    expect(res.status).toBe(expectedStatus);
     expect(await snapshotDates()).toEqual([]);
   });
 });
