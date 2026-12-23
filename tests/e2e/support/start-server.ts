@@ -32,6 +32,7 @@ const server = spawn(process.execPath, [nextBin, "dev", "-p", String(PORT)], {
     TZ: "UTC",
     CALCOUNT_WRANGLER_CONFIG: WRANGLER_CONFIG,
     CALCOUNT_STATE_DIR: STATE_DIR,
+    CALCOUNT_DIST_DIR: ".next-e2e",
     RESEND_API_KEY: "",
   },
 });
