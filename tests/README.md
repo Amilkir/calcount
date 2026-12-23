@@ -93,19 +93,19 @@ Cada dominio tiene su usuario para que ningún archivo dependa de los datos de o
 |---|---|
 | `auth.protection.test.ts` | AUTH-01–02: las 24 rutas protegidas responden 401 `No autenticado.` sin sesión y con una cookie falsa |
 | `auth.flows.test.ts` | AUTH-03–24: registro, login, verificación por enlace, sesión, cierre de sesión, recuperación de contraseña y rate limit |
-| `foods.test.ts` | CRUD de alimentos, validación, propiedad, regla de duplicado idéntico (409) y borrado en cascada (LIM-05) |
-| `meals.test.ts` | CRUD de comidas guardadas, ítems, porciones y peso cocido, propiedad |
-| `entries.crud.test.ts` | registros por alimento, libre, lista y comida guardada; PATCH/DELETE; propiedad |
-| `daily-logs.test.ts` | agua, suplementos, deporte (kcal), actualización parcial, rango, copia de metas del día |
-| `stats.content.test.ts` | totales, macros, `bySlot`, calorías sin macro, meta + deporte |
-| `weights.test.ts` | upsert, orden, sincronización del peso del perfil, borrado, intrusión |
+| `foods.test.ts` | FOOD-01–38: CRUD de alimentos, validación, propiedad, regla de duplicado idéntico (409) y borrado en cascada (LIM-05) |
+| `meals.test.ts` | MEAL-01–24: CRUD de comidas guardadas, ítems, porciones y peso cocido, propiedad |
+| `entries.crud.test.ts` | ENTRY-01–43: registros por alimento, libre, lista y comida guardada; PATCH/DELETE; propiedad |
+| `daily-logs.test.ts` | LOG-01–22: agua, suplementos, deporte (kcal), actualización parcial, rango, copia de metas del día |
+| `stats.content.test.ts` | STATS-01–10: totales, macros, `bySlot`, calorías sin macro, meta + deporte |
+| `weights.test.ts` | WEIGHT-01–16: upsert, orden, sincronización del peso del perfil, borrado, intrusión |
 | `profiles.test.ts` | PROFILE-01–33: creación y metas, límites de cada campo, PATCH, borrado en cascada, mass-assignment, LIM-06 |
 | `profiles.authorization.test.ts` | PROFILE-34–37: B lee el perfil de A → 404, respuesta indistinguible de un perfil inexistente, sin filtrar datos |
 | `profiles.write.test.ts` | PROFILE-38–44: B no puede modificar ni borrar el perfil de A; el dueño modifica y borra; segundo `DELETE` → 404 (no 500) |
-| `weights.dates.test.ts` | HIP-02: bordes de fecha (2020-01-01, hoy, hoy+1, hoy+2) y de peso (20, 400); nada se guarda al rechazar |
-| `entries.dates.test.ts` | HIP-01: escritura vs. lectura de fechas, sin `DailyLog` basura, B no accede a comidas de C |
-| `entries.failed-writes.test.ts` | HIP-05: una petición rechazada (400/404) no deja `DailyLog` guardado; 12 caminos de rechazo |
-| `stats.range.test.ts` | HIP-03: rango enorme rechazado rápido; 366 sí, 367 no |
+| `weights.dates.test.ts` | WEIGHT-17–19: HIP-02: bordes de fecha (2020-01-01, hoy, hoy+1, hoy+2) y de peso (20, 400); nada se guarda al rechazar |
+| `entries.dates.test.ts` | ENTRY-44–54: HIP-01: escritura vs. lectura de fechas, sin `DailyLog` basura, B no accede a comidas de C |
+| `entries.failed-writes.test.ts` | ENTRY-55: HIP-05: una petición rechazada (400/404) no deja `DailyLog` guardado; 12 caminos de rechazo |
+| `stats.range.test.ts` | STATS-11–17: HIP-03: rango enorme rechazado rápido; 366 sí, 367 no |
 | `smoke.test.ts` | SMOKE-01–02: comprueba que la infraestructura funciona (si falla, el problema es el entorno) |
 
 ## Capa E2E (Playwright)
@@ -135,17 +135,17 @@ las reglas de negocio ya las cubre la capa API, por eso son **pocos tests sobre 
 
 | Archivo | Cubre |
 |---|---|
-| `onboarding.spec.ts` | alta completa (registro, correo sin verificar, enlace, wizard) y que la meta del wizard coincida con el día; wizard con datos incompletos |
-| `register-food.spec.ts` | agregar un alimento por gramos (200 g × 130 kcal/100 g = 260), varios a la vez (gramos y unidades), registro libre, cantidad vacía, búsqueda sin resultados; editar, cancelar y eliminar; el resumen del día y la persistencia tras recargar |
-| `foods.spec.ts` | alimentos propios: crear y persistir, guardar deshabilitado sin nombre/calorías, alimento idéntico rechazado, mismo nombre con otras calorías permitido, editar (y editar a un duplicado), eliminar con confirmación, el catálogo global no tiene Editar/Eliminar |
-| `same-name-foods.spec.ts` | nombres repetidos al registrar: se distinguen por porción, calorías y macros, se suma el alimento elegido |
-| `meals.spec.ts` | comidas guardadas: crear, validaciones, por porciones, editar, eliminar sin alterar días ya registrados, cargar al día (con alimentos excluidos y cantidades cambiadas), registrar por porciones |
-| `habits.spec.ts` | hidratación (sumar/restar, segmentos, meta alcanzada), suplementos con varias tomas, entrenamiento y deportes (kcal a mano: fútbol 60 min = +479, musculación = +319, ajuste de minutos, minutos inválidos), todo persistido tras recargar |
-| `weight.spec.ts` | registrar peso, reemplazo el mismo día, el peso nuevo mueve la meta de calorías (2219) y de agua, rango 20–400 |
-| `password-reset.spec.ts` | recuperar contraseña por la interfaz: pedir enlace (leído del log del servidor), cambiar y entrar con la nueva (la vieja deja de servir), correo inexistente con el mismo aviso, enlace de un solo uso, contraseña corta, token ausente o inventado |
-| `stats.spec.ts` | estadísticas con tres días sembrados por API (2000/1000/4000 kcal): los cuatro indicadores, rangos de 7/28 días y personalizado (incluido el inválido), detalle por día con su estado, enlace Editar, calorías por comida, hábitos y evolución del peso (activar, recordar, eliminar registros) |
+| `onboarding.spec.ts` | PROFILE-E2E-01–02: alta completa (registro, correo sin verificar, enlace, wizard) y que la meta del wizard coincida con el día; wizard con datos incompletos |
+| `register-food.spec.ts` | ENTRY-E2E-01–08: agregar un alimento por gramos (200 g × 130 kcal/100 g = 260), varios a la vez (gramos y unidades), registro libre, cantidad vacía, búsqueda sin resultados; editar, cancelar y eliminar; el resumen del día y la persistencia tras recargar |
+| `foods.spec.ts` | FOOD-E2E-01–09: alimentos propios: crear y persistir, guardar deshabilitado sin nombre/calorías, alimento idéntico rechazado, mismo nombre con otras calorías permitido, editar (y editar a un duplicado), eliminar con confirmación, el catálogo global no tiene Editar/Eliminar |
+| `same-name-foods.spec.ts` | FOOD-E2E-10–11: nombres repetidos al registrar: se distinguen por porción, calorías y macros, se suma el alimento elegido |
+| `meals.spec.ts` | MEAL-E2E-01–12: comidas guardadas: crear, validaciones, por porciones, editar, eliminar sin alterar días ya registrados, cargar al día (con alimentos excluidos y cantidades cambiadas), registrar por porciones |
+| `habits.spec.ts` | LOG-E2E-01–08: hidratación (sumar/restar, segmentos, meta alcanzada), suplementos con varias tomas, entrenamiento y deportes (kcal a mano: fútbol 60 min = +479, musculación = +319, ajuste de minutos, minutos inválidos), todo persistido tras recargar |
+| `weight.spec.ts` | WEIGHT-E2E-01–05: registrar peso, reemplazo el mismo día, el peso nuevo mueve la meta de calorías (2219) y de agua, rango 20–400 |
+| `password-reset.spec.ts` | AUTH-E2E-09–16: recuperar contraseña por la interfaz: pedir enlace (leído del log del servidor), cambiar y entrar con la nueva (la vieja deja de servir), correo inexistente con el mismo aviso, enlace de un solo uso, contraseña corta, token ausente o inventado |
+| `stats.spec.ts` | STATS-E2E-01–12: estadísticas con tres días sembrados por API (2000/1000/4000 kcal): los cuatro indicadores, rangos de 7/28 días y personalizado (incluido el inválido), detalle por día con su estado, enlace Editar, calorías por comida, hábitos y evolución del peso (activar, recordar, eliminar registros) |
 | `journey.spec.ts` | JOURNEY-E2E-01: recorrido completo de un usuario nuevo: registro y correo, datos básicos, perfil con suplemento y deporte, primera comida, tomas y deporte del día, estadísticas y cierre de sesión |
-| `access.spec.ts` | páginas protegidas redirigen al login; errores de login; cuenta sin verificar; sesión activa en /login; cerrar sesión |
+| `access.spec.ts` | AUTH-E2E-01–08: páginas protegidas redirigen al login; errores de login; cuenta sin verificar; sesión activa en /login; cerrar sesión |
 
 **Pendiente:** nada previsto; los gráficos SVG se verifican por su texto, no por su forma.
 
