@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  MAX_CUSTOM_SUPPLEMENT_LENGTH,
   SUPPLEMENTS,
   customSupplementId,
   decodeDoseIds,
@@ -71,8 +70,8 @@ describe("parseSupplementPlan", () => {
   it("nombres personalizados: de 1 a 30 caracteres, sin espacios en los bordes ni #", () => {
     const ok = (name: string) => parseSupplementPlan([{ id: `custom:${name}`, times: 1 }]) !== null;
     expect(ok("Z")).toBe(true);
-    expect(ok("a".repeat(MAX_CUSTOM_SUPPLEMENT_LENGTH))).toBe(true);
-    expect(ok("a".repeat(MAX_CUSTOM_SUPPLEMENT_LENGTH + 1))).toBe(false);
+    expect(ok("a".repeat(30))).toBe(true);
+    expect(ok("a".repeat(31))).toBe(false);
     expect(ok("")).toBe(false);
     expect(ok(" Zinc")).toBe(false);
     expect(ok("Zinc ")).toBe(false);

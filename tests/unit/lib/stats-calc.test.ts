@@ -135,6 +135,8 @@ describe("macroAccuracy", () => {
     day({ protein: 50, carbs: 100, fat: 100, proteinG: 100, carbsG: 100, fatG: 100, calories: 1000 }),
     // Todo exacto.
     day({ protein: 100, carbs: 100, fat: 100, proteinG: 100, carbsG: 100, fatG: 100 }),
+    // Calorías por encima de la meta (3000 sobre 2000) pero con los macros exactos.
+    day({ protein: 100, carbs: 100, fat: 100, proteinG: 100, carbsG: 100, fatG: 100, calories: 3000 }),
     // Sin registro: se ignora.
     day({ logged: false, protein: 999, carbs: 999, fat: 999 }),
   ];
@@ -143,29 +145,29 @@ describe("macroAccuracy", () => {
 
   it("devuelve los tres macros en orden proteína, carbohidratos, grasa", () => {
     expect(result.perMacro.map((m) => m.key)).toEqual(["protein", "carbs", "fat"]);
-    expect(result.logged).toBe(3);
+    expect(result.logged).toBe(4);
   });
 
-  it("proteína: ratios 1, 0,5 y 1 → promedio 83,3 %, 2 días en meta; 250/3 g de 100 g", () => {
-    expect(macro("protein").avgPct).toBeCloseTo(0.8333, 3);
-    expect(macro("protein").onTarget).toBe(2);
-    expect(macro("protein").avgGrams).toBeCloseTo(83.333, 3);
+  it("proteína: ratios 1, 0,5, 1 y 1 → promedio 87,5 %, 3 días en meta; 87,5 g de 100 g", () => {
+    expect(macro("protein").avgPct).toBeCloseTo(0.875, 10);
+    expect(macro("protein").onTarget).toBe(3);
+    expect(macro("protein").avgGrams).toBeCloseTo(87.5, 10);
     expect(macro("protein").avgTarget).toBe(100);
   });
 
   it("carbohidratos: 0,9 cuenta en meta (límite del ±10 %)", () => {
-    expect(macro("carbs").avgPct).toBeCloseTo(0.9667, 3);
-    expect(macro("carbs").onTarget).toBe(3);
+    expect(macro("carbs").avgPct).toBeCloseTo(0.975, 10);
+    expect(macro("carbs").onTarget).toBe(4);
   });
 
-  it("grasa: 1,5 queda fuera; 1 y 1 dentro", () => {
-    expect(macro("fat").avgPct).toBeCloseTo(1.1667, 3);
-    expect(macro("fat").onTarget).toBe(2);
+  it("grasa: 1,5 queda fuera; 1, 1 y 1 dentro", () => {
+    expect(macro("fat").avgPct).toBeCloseTo(1.125, 10);
+    expect(macro("fat").onTarget).toBe(3);
   });
 
   it("días con los tres macros en meta y días con calorías en meta", () => {
-    expect(result.allMacrosOn).toBe(1); // solo el tercero
-    expect(result.caloriesOn).toBe(2); // el primero y el tercero
+    expect(result.allMacrosOn).toBe(2); // el tercero y el cuarto
+    expect(result.caloriesOn).toBe(2); // el primero y el tercero; el segundo está por debajo y el cuarto por encima
   });
 
   it("un día con meta de un macro en 0 no entra en el ratio de ese macro ni en allMacrosOn", () => {
@@ -300,13 +302,24 @@ describe("weightTrend (promedio de los 7 días previos)", () => {
     const trend = weightTrend([
       { date: "2026-01-01", weightKg: 80 },
       { date: "2026-01-03", weightKg: 82 },
+      { date: "2026-01-04", weightKg: 78 },
       { date: "2026-01-08", weightKg: 79 },
     ]);
-    expect(trend.map((p) => p.date)).toEqual(["2026-01-01", "2026-01-03", "2026-01-08"]);
+    expect(trend.map((p) => p.date)).toEqual(["2026-01-01", "2026-01-03", "2026-01-04", "2026-01-08"]);
     expect(trend[0].weightKg).toBe(80); // solo él mismo
     expect(trend[1].weightKg).toBe(81); // (80 + 82) / 2
-    // El 1.º de enero queda justo a 7 días: la ventana es (t − 7 días, t], así que no entra.
-    expect(trend[2].weightKg).toBe(80.5); // (82 + 79) / 2
+    expect(trend[2].weightKg).toBe(80); // (80 + 82 + 78) / 3
+    // El 1.º de enero queda justo a 7 días: la ventana es (t − 7 días, t], así que no entra;
+    // el 3 (5 días antes) y el 4 (4 días antes) sí.
+    expect(trend[3].weightKg).toBeCloseTo(79.6667, 3); // (82 + 78 + 79) / 3
+  });
+
+  it("un registro a exactamente 6 días entra en la ventana", () => {
+    const trend = weightTrend([
+      { date: "2026-01-02", weightKg: 70 },
+      { date: "2026-01-08", weightKg: 80 },
+    ]);
+    expect(trend[1].weightKg).toBe(75);
   });
 
   it("un solo punto es su propia tendencia; sin puntos, lista vacía", () => {
@@ -316,7 +329,10 @@ describe("weightTrend (promedio de los 7 días previos)", () => {
 });
 
 describe("expectedVsReal (peso esperado según lo comido vs. la balanza)", () => {
-  const days = ["01", "02", "03", "04", "05"].map((d) => day({ date: `2026-01-${d}`, logged: false, calories: 0, maintenance: 2000 }));
+  // La meta (2200) es distinta del mantenimiento (2000): el esperado usa el mantenimiento.
+  const days = ["01", "02", "03", "04", "05"].map((d) =>
+    day({ date: `2026-01-${d}`, logged: false, calories: 0, goal: 2200, maintenance: 2000 })
+  );
   // Días con registro entre el primer y el último peso: 01 (2500), 03 (3000) y 04 (1000) contra mantenimiento 2000.
   days[0] = { ...days[0], logged: true, calories: 2500 };
   days[2] = { ...days[2], logged: true, calories: 3000 };

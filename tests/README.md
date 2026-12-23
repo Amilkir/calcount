@@ -240,6 +240,11 @@ es redundante y ninguna entrada puede distinguirla.
   y las dos variantes del ajuste final de calorías. Cinco se cerraron con tests nuevos de precisión (macros ±2 g, calorías a ±1
   kcal, proporción de macros, combinación entera con unidades). Los otros dos (`floor` en vez de `round` y quitar el ajuste final)
   quedan documentados como equivalentes: la búsqueda local de ±1 paso que corre antes llega al mismo resultado en los casos probados.
+- **Unit, stats-calc / daily-log / supplements** (70 mutantes): 62 detectados a la primera. Sobrevivieron 8: 4 cerrados con tests
+  (calorías en meta con un día por encima, ventana de 7 días de la tendencia de peso con un registro a 6 días, esperado vs. real
+  usando el mantenimiento y no la meta, y el máximo de 30 caracteres en suplementos personalizados, que el test tomaba de la
+  misma constante) y 4 equivalentes: `>`/`>=` y `<`/`<=` en el ±10 % (el desvío nunca vale exactamente 0,1 en coma flotante)
+  y la guarda `meta > 0` de `allMacrosOn` (con meta 0 la división da Infinity o NaN y la comparación ya es falsa).
 
 ## Pendiente en la capa unit (módulos puros sin test)
 
