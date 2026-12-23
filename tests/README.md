@@ -245,12 +245,15 @@ es redundante y ninguna entrada puede distinguirla.
   usando el mantenimiento y no la meta, y el máximo de 30 caracteres en suplementos personalizados, que el test tomaba de la
   misma constante) y 4 equivalentes: `>`/`>=` y `<`/`<=` en el ±10 % (el desvío nunca vale exactamente 0,1 en coma flotante)
   y la guarda `meta > 0` de `allMacrosOn` (con meta 0 la división da Infinity o NaN y la comparación ya es falsa).
+- **Unit, profile-input / profile-form / text** (59 mutantes): 55 detectados a la primera. Sobrevivieron 4: 1 real, 1 mal planteado
+  y 2 equivalentes. El real: en `sleepHours` (múltiplos de 0,5) los casos "debajo/encima" usaban mín−1 y máx+1, así que mover el
+  mínimo a 0 o el máximo a 13 no se notaba; ahora se prueba 0,5 y 12,5. Mal planteado: mi mutante `items.slice()` en vez de
+  `[...items]` es equivalente por construcción; el mutante real (ordenar la lista original) sí se detecta. Equivalente: quitar la guarda
+  `rule.kind !== "boolean"` antes de `nullable` (solo sirve para el tipado, las reglas booleanas no tienen `nullable`).
 
-## Pendiente en la capa unit (módulos puros sin test)
+## Capa unit: sin pendientes
 
-`profile-input.ts`, `text.ts`, `profile-form.ts`.
-Ya tienen test: `stats-calc.ts` (resumen, estados, exceso, tendencia de peso, formatos), `daily-log.ts` y `supplements.ts`, `meals.ts` (porciones, gramos cocidos, totales, validación), `sports.ts` (kcal por MET y objetivo, planes, lectura
-de datos guardados) y `autofill.ts` (por propiedades: cantidades enteras, topes, calorías exactas; es un optimizador numérico).
+Todos los módulos puros de `src/lib` tienen test: `stats-calc.ts` (resumen, estados, exceso, tendencia de peso, formatos), `daily-log.ts`, `supplements.ts`, `meals.ts` (porciones, gramos cocidos, totales, validación), `sports.ts` (kcal por MET y objetivo, planes, lectura de datos guardados), `autofill.ts` (por propiedades: cantidades enteras, topes, calorías exactas; es un optimizador numérico), `profile-input.ts` (tabla de reglas por campo: rangos, enteros, múltiplos, null, orden de validación), `profile-form.ts` y `text.ts` (normalización y orden alfabético en español).
 
 ## Pendiente en la capa API
 
